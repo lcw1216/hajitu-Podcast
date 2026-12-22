@@ -2,281 +2,421 @@
     box-sizing: border-box;
 }
 
+:root {
+    --bg: #0a0a0a;
+    --fg: #fafafa;
+    --body: #d4d4d4;
+    --muted: #a3a3a3;
+    --muted-dim: #737373;
+    --border: #262626;
+    --subtle: #141414;
+    --hover: #1f1f1f;
+    --accent: #fafafa;
+    --on-accent: #0a0a0a;
+    --code-bg: #0d0d0d;
+
+    --ok: #4ade80;
+    --ok-bg: rgba(74, 222, 128, 0.11);
+    --ok-border: rgba(74, 222, 128, 0.28);
+    --err: #f87171;
+    --err-bg: rgba(248, 113, 113, 0.11);
+    --err-border: rgba(248, 113, 113, 0.28);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.11);
+
+    --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+
+    --sl-color-text-accent: var(--fg);
+}
+
+body.light-mode {
+    --bg: #ffffff;
+    --fg: #0a0a0a;
+    --body: #404040;
+    --muted: #737373;
+    --muted-dim: #a3a3a3;
+    --border: #e5e5e5;
+    --subtle: #fafafa;
+    --hover: #f5f5f5;
+    --accent: #0a0a0a;
+    --on-accent: #ffffff;
+    --code-bg: #fafafa;
+
+    --ok: #16a34a;
+    --ok-bg: rgba(22, 163, 74, 0.09);
+    --ok-border: rgba(22, 163, 74, 0.28);
+    --err: #dc2626;
+    --err-bg: rgba(220, 38, 38, 0.08);
+    --err-border: rgba(220, 38, 38, 0.25);
+    --warn: #d97706;
+    --warn-bg: rgba(217, 119, 6, 0.1);
+}
+
 html {
     font-size: 16px;
 }
 
 a {
     text-decoration: none;
+    color: inherit;
+}
+
+::selection {
+    background: rgba(128, 128, 128, 0.25);
 }
 
 body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    background-color: rgb(26, 29, 36);
-    padding-top: 6.25rem;
-    color: white;
+    background-color: var(--bg);
+    color: var(--body);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    padding-top: 4rem;
+    min-height: 100vh;
     min-width: 320px;
     margin: 0;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
 }
 
-.logo {
-    position: relative;
-    left: 0.625rem;
-    font-size: 1.125rem;
-    font-weight: bold;
-    color: #ffffff;
-}
-
+/* ========== 顶部导航（仿 CPUI 单层 64px 通栏） ========== */
 nav {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    min-height: 4.375rem;
-    padding: 0.9375rem 1.875rem;
-    background-color: rgb(17, 17, 20);
+    height: 4rem;
+    padding: 0 1.5rem;
+    background-color: var(--bg);
     z-index: 1000;
-    border-bottom: 1px solid #333;
+    border-bottom: 1px solid var(--border);
 }
-
-body.light-mode .logo { color: black; }
-body.light-mode .menu a { color: black; }
-body.light-mode { background-color: rgb(240, 240, 240); color: black; }
-body.light-mode nav { background-color: rgb(240, 240, 240); border-bottom-color: #ccc; }
-body.light-mode .index-picture { background-color: rgb(240, 240, 240); }
-body.light-mode .index-art { color: black; }
-body.light-mode .main-container { color: black; }
-body.light-mode .box { background-color: #ffffff; color: black; border-color: #ccc; }
-body.light-mode h2 { color: black; }
-body.light-mode p { color: black; }
 
 .nav-content {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
     width: 100%;
+    max-width: 96rem;
+    height: 100%;
+    margin: 0 auto;
+}
+
+.nav-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--fg);
+    white-space: nowrap;
+    border-radius: 0.375rem;
+    padding: 0.25rem 0.375rem;
+    margin-left: -0.375rem;
+}
+
+.logo:hover {
+    background-color: var(--hover);
+}
+
+.logo-mark {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    color: var(--fg);
+}
+
+.menu {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+}
+
+.menu a {
+    display: inline-flex;
+    align-items: center;
+    height: 2rem;
+    padding: 0 0.625rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 450;
+    border-radius: 0.375rem;
+    margin: 0;
+    white-space: nowrap;
+    transition: background-color 0.12s, color 0.12s;
+}
+
+.menu a:hover {
+    color: var(--fg);
+    background-color: var(--hover);
+}
+
+.menu a.active {
+    color: var(--fg);
+    font-weight: 500;
+    background-color: transparent;
 }
 
 .top-nav {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-}
-
-.theme-btn {
-    width: 1.875rem;
-    height: 1.875rem;
-    border-radius: 50%;
-    background-color: black;
-    border: 3px solid white;
-    cursor: pointer;
+    gap: 0.125rem;
     flex-shrink: 0;
 }
 
-.theme-btn.light-mode {
-    background-color: white;
-    border: 3px solid black;
-}
-
-.menu {
-    margin-top: 1.25rem;
-}
-
-.menu a {
-    color: rgb(173, 173, 173);
-    font-size: 0.875rem;
-    margin: 0 0.625rem;
-}
-
-.menu a.active {
-    color: rgb(80, 140, 250);
-    font-weight: 600;
-}
-
-.menu a:hover {
-    color: rgb(80, 140, 250);
-}
-
-body.light-mode .menu a.active { color: rgb(52, 120, 246); }
-body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
-
-/* ========== 首页图片区域 ========== */
-.index-page .index-picture {
-    position: fixed;
-    top: 4.375rem;
-    left: 0;
-    width: 50%;
-    bottom: 0;
-    overflow: visible;
+.theme-btn {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.375rem;
+    background-color: transparent;
     border: 0;
-    background-color: rgb(26, 29, 36);
+    cursor: pointer;
+    flex-shrink: 0;
     padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 1rem 1rem;
+    transition: background-color 0.12s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fafafa' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/svg%3E");
 }
 
-.index-page .index-picture img {
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: contain;
-    object-position: center;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    transform: scale(1.2);
-    margin-left: 200px;
+.theme-btn:hover {
+    background-color: var(--hover);
 }
 
-/* ========== 主内容区 ========== */
+.theme-btn.light-mode {
+    background-color: transparent;
+    border: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a0a0a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E");
+}
+
+.theme-btn.light-mode:hover {
+    background-color: var(--hover);
+}
+
+/* ========== 主内容容器 ========== */
 .main-container {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
     width: 100%;
-    max-width: 75rem;
+    max-width: 80rem;
     margin: 0 auto;
-    gap: 1.25rem;
-    padding: 0 1.25rem;
+    padding: 0 1.5rem;
 }
 
+.box {
+    background-color: var(--subtle);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    padding: 1.5rem;
+}
+
+h1, h2, h3, h4 {
+    color: var(--fg);
+}
+
+/* ========== 首页：仿 CPUI 居中 Hero + 顶边线网格 ========== */
 .index-page .main-container {
-    padding: 0;
-    gap: 0;
-    max-width: 100%;
+    max-width: 68rem;
+    padding: 0 1.5rem;
 }
 
-.index-page .index-content {
-    position: fixed;
-    top: 4.375rem;
-    right: 0;
-    width: 50%;
-    bottom: 0;
-    padding: 1.25rem;
+.index-hero {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-}
-
-.index-art {
-    font-size: clamp(1rem, 2.2vw, 1.875rem);
-    padding: 1.25rem;
-    color: rgb(255, 255, 255);
     text-align: center;
+    gap: 1.25rem;
+    padding-block: clamp(3rem, 8vw, 6rem) clamp(2.5rem, 5vw, 3.5rem);
 }
 
-/* ========== 项目卡片 ========== */
-.box {
+.hero-release {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 1.75rem;
+    padding: 0 0.625rem 0 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    text-decoration: none;
+    transition: border-color 0.12s, color 0.12s;
+}
+
+.hero-release:hover {
+    border-color: var(--muted);
+    color: var(--fg);
+}
+
+.hero-release span {
+    background: var(--hover);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    border-radius: 999px;
+    padding: 0.125rem 0.5rem;
+    font-weight: 500;
+}
+
+.hero-release svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5px;
+}
+
+.hero-title {
+    margin: 0;
+    color: var(--fg);
+    font-size: clamp(2rem, 5.5vw, 3.5rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+}
+
+.hero-tagline {
+    max-width: 42rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    text-wrap: balance;
+}
+
+.hero-actions {
     display: flex;
     flex-wrap: wrap;
-    width: 90%;
-    max-width: 62.5rem;
-    background-color: rgb(14, 17, 23);
-    border: 1px solid #000000;
-    border-radius: 0.625rem;
-    box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.5);
-    padding: 1.25rem;
-    gap: 1.25rem;
-    margin: 0 auto;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
 }
 
-/* ========== 媒体查询：平板及以下 ========== */
-@media (max-width: 768px) {
-    html {
-        font-size: 14px;
-    }
+.cpui-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    font-size: 0.9375rem;
+    border-radius: 999rem;
+    padding: 0.75rem 1.375rem;
+    line-height: 1.2;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    color: var(--fg);
+    background: transparent;
+    transition: border-color 0.12s, background-color 0.12s, opacity 0.12s;
+}
 
-    body {
-        padding-top: 5rem;
-    }
+.cpui-btn svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+}
 
+.cpui-btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+
+.cpui-btn-primary:hover {
+    opacity: 0.88;
+}
+
+.cpui-btn-secondary {
+    border-color: var(--border);
+    background: var(--subtle);
+}
+
+.cpui-btn-secondary:hover {
+    background: var(--hover);
+    border-color: var(--muted-dim);
+}
+
+.index-features {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem 2.5rem;
+    max-width: 60rem;
+    margin: 0.5rem auto 4rem;
+}
+
+.index-feature {
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+}
+
+.index-feature .title {
+    color: var(--fg);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.375rem 0;
+}
+
+.index-feature .desc {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+    margin: 0;
+}
+
+@media (max-width: 640px) {
     nav {
-        padding: 0.625rem 1rem;
+        padding: 0 1rem;
     }
 
-    .main-container {
-        flex-direction: column;
-        align-items: center;
-        gap: 0.625rem;
-        padding: 0 0.625rem;
+    .nav-content {
+        gap: 0.5rem;
     }
 
-    .index-page .main-container {
-        padding: 0;
-        gap: 0;
-    }
-
-    .index-page .index-picture {
-        top: 3.75rem;
-        width: 50%;
-        bottom: 0;
-    }
-
-    .index-page .index-content {
-        top: 3.75rem;
-        width: 50%;
-        bottom: 0;
-        text-align: center;
-    }
-
-    .index-art {
-        font-size: clamp(0.85rem, 3vw, 1.25rem);
-    }
-
-    .box {
-        width: 95%;
-        flex-direction: column;
-    }
-}
-
-/* ========== 媒体查询：小屏手机 ========== */
-@media (max-width: 480px) {
-    html {
-        font-size: 13px;
-    }
-
-    body {
-        padding-top: 4.5rem;
+    .nav-left {
+        gap: 0.375rem;
     }
 
     .logo {
-        font-size: 1rem;
+        font-size: 0.8125rem;
+    }
+
+    .logo-mark {
+        display: none;
+    }
+
+    .menu {
+        gap: 0;
     }
 
     .menu a {
+        padding: 0 0.45rem;
         font-size: 0.75rem;
-        margin: 0 0.4rem;
     }
 
-    .index-page .index-picture {
-        top: 3.125rem;
-        width: 50%;
-        bottom: 0;
-    }
-
-    .index-page .index-content {
-        top: 3.125rem;
-        width: 50%;
-        bottom: 0;
-    }
-
-    .index-art {
-        font-size: clamp(0.75rem, 3.5vw, 1rem);
+    .index-features {
+        grid-template-columns: 1fr;
+        margin-top: 0;
     }
 }
 
-/* ========== ACM GroupWork ========== */
-
+/* ========== ACM GroupWork：按钮 / 输入 / 链接 ========== */
 .acm-view {
     width: 100%;
     display: flex;
     justify-content: center;
-    padding-top: 20px;
+    padding-top: 1.75rem;
+    padding-bottom: 3rem;
 }
 
 .acm-btn {
@@ -284,81 +424,47 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     align-items: center;
     gap: 0.375rem;
     padding: 0.5rem 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--border);
     border-radius: 0.375rem;
-    background-color: transparent;
-    color: rgb(200, 200, 200);
-    font-size: 0.875rem;
+    background-color: var(--subtle);
+    color: var(--body);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     text-decoration: none;
-    transition: all 0.2s ease;
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
     flex-shrink: 0;
 }
 
 .acm-btn:hover {
-    background-color: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.35);
+    background-color: var(--hover);
+    border-color: var(--muted-dim);
+    color: var(--fg);
 }
 
-/* ========== 机器占用 ========== */
-.acm-machine-bar {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-    margin-top: 0.9rem;
-}
-
-.acm-machine-label {
-    font-size: 0.8rem;
-    color: rgb(150, 150, 150);
-}
-
-.acm-machine-buttons {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.acm-machine-btn {
-    padding: 0.3rem 0.95rem;
-    border-radius: 999px;
-    font-size: 0.8rem;
-}
-
-.acm-machine-btn.acm-machine-active,
-.acm-machine-btn.acm-machine-active:hover {
-    background-color: rgb(34, 197, 94);
-    border-color: rgb(34, 197, 94);
-    color: #fff;
-    font-weight: 600;
-    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
-}
-
-.acm-btn-primary {
-    border-color: rgb(80, 140, 250);
-    color: rgb(80, 140, 250);
+.acm-btn-primary,
+.acm-btn-primary:hover {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
 }
 
 .acm-btn-primary:hover {
-    background-color: rgb(80, 140, 250);
-    color: #fff;
-    border-color: rgb(80, 140, 250);
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(80, 140, 250, 0.25);
+    opacity: 0.88;
 }
 
 .acm-btn-danger {
-    border-color: rgb(250, 80, 80);
-    color: rgb(250, 80, 80);
+    border-color: var(--err-border);
+    color: var(--err);
+    background-color: transparent;
 }
 
 .acm-btn-danger:hover {
-    background-color: rgb(250, 80, 80);
-    color: #fff;
-    border-color: rgb(250, 80, 80);
+    background-color: var(--err-bg);
+    border-color: var(--err);
+    color: var(--err);
 }
 
 .acm-btn-sm {
@@ -371,86 +477,109 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     font-size: 0.7rem;
 }
 
+.acm-btn:disabled,
+.acm-btn:disabled:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
 .acm-link {
-    color: rgb(80, 140, 250);
-    text-decoration: none;
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--muted-dim);
     cursor: pointer;
 }
 
 .acm-link:hover {
-    text-decoration: underline;
+    text-decoration-color: var(--fg);
 }
 
 .acm-back-link {
-    font-size: 0.9rem;
-    color: rgb(173, 173, 173);
+    font-size: 0.875rem;
+    color: var(--muted);
+    text-decoration: none;
 }
 
 .acm-back-link:hover {
-    color: rgb(80, 140, 250);
+    color: var(--fg);
     text-decoration: none;
 }
 
 .acm-input {
     width: 100%;
-    padding: 0.75rem 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 0.5rem;
-    background-color: rgba(255, 255, 255, 0.05);
-    color: #fff;
-    font-size: 1rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background-color: var(--subtle);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.12s, box-shadow 0.12s;
 }
 
-.acm-input:focus {
-    border-color: rgb(80, 140, 250);
+.acm-input:focus,
+.acm-select:focus {
+    border-color: var(--muted);
+    box-shadow: 0 0 0 3px rgba(128, 128, 128, 0.12);
+}
+
+.acm-input::placeholder {
+    color: var(--muted-dim);
 }
 
 .acm-select {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--border);
     border-radius: 0.375rem;
-    background-color: rgb(26, 29, 36);
-    color: #fff;
-    font-size: 0.875rem;
+    background-color: var(--subtle);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
     outline: none;
     cursor: pointer;
+    transition: border-color 0.12s;
 }
 
-.acm-select:focus {
-    border-color: rgb(80, 140, 250);
+.acm-select option {
+    background-color: var(--bg);
+    color: var(--fg);
 }
 
 .acm-user-badge {
-    font-size: 0.85rem;
-    color: rgb(173, 173, 173);
-    padding: 0.25rem 0.6rem;
-    background-color: rgba(255, 255, 255, 0.06);
-    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    color: var(--fg);
+    padding: 0.2rem 0.55rem;
+    background-color: var(--hover);
+    border: 1px solid var(--border);
+    border-radius: 999px;
 }
 
 .acm-empty {
     text-align: center;
-    color: rgb(120, 120, 120);
+    color: var(--muted-dim);
     padding: 2rem 1rem;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
 }
 
-/* ========== 顶端导航栏 (统一) ========== */
+/* ========== 顶端工具栏 ========== */
 .acm-topbar {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0 0 0.75rem 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    margin-bottom: 1rem;
+    padding: 0 0 0.875rem 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1.25rem;
 }
 
 .acm-topbar-title {
-    font-size: 1.1rem;
+    font-size: 1rem;
     font-weight: 600;
-    color: #fff;
+    color: var(--fg);
     flex-shrink: 0;
 }
 
@@ -458,23 +587,25 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     flex: 1;
 }
 
-/* ========== 登录/注册 ========== */
+/* ========== 登录 / 注册 ========== */
 .acm-auth-box {
     width: 100%;
-    max-width: 32rem;
-    margin-top: 2rem;
-    background-color: rgb(14, 17, 23);
-    border: 1px solid #000000;
+    max-width: 26rem;
+    margin-top: 3rem;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 0.625rem;
-    box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.5);
-    padding: 2rem 2.5rem;
+    padding: 2rem;
+    box-shadow: none;
 }
 
 .acm-auth-title {
     text-align: center;
     margin: 0 0 1.5rem 0;
-    font-size: 1.5rem;
+    font-size: 1.375rem;
     font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--fg);
 }
 
 .acm-auth-form {
@@ -484,24 +615,25 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 }
 
 .acm-auth-btn {
-    padding: 0.75rem 1rem;
-    font-size: 1rem;
+    padding: 0.625rem 1rem;
+    font-size: 0.9375rem;
     justify-content: center;
 }
 
 .acm-auth-error {
     display: none;
-    color: rgb(250, 80, 80);
-    font-size: 0.85rem;
+    color: var(--err);
+    font-size: 0.8125rem;
     padding: 0.5rem 0.75rem;
-    background-color: rgba(250, 80, 80, 0.1);
+    background-color: var(--err-bg);
+    border: 1px solid var(--err-border);
     border-radius: 0.375rem;
 }
 
 .acm-auth-switch {
     text-align: center;
-    font-size: 0.875rem;
-    color: rgb(173, 173, 173);
+    font-size: 0.8125rem;
+    color: var(--muted);
     padding-top: 0.25rem;
 }
 
@@ -514,25 +646,24 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 .acm-contest-list {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.625rem;
 }
 
 .acm-contest-card {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0.85rem 1.1rem;
-    background-color: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 1rem 1.25rem;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.12s, border-color 0.12s;
 }
 
 .acm-contest-card:hover {
-    background-color: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.15);
-    transform: translateY(-1px);
+    background-color: var(--subtle);
+    border-color: var(--muted-dim);
 }
 
 .acm-contest-card-left {
@@ -552,13 +683,13 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 
 .acm-contest-card-name {
     font-weight: 600;
-    font-size: 1rem;
-    color: #fff;
+    font-size: 0.9375rem;
+    color: var(--fg);
 }
 
 .acm-contest-card-meta {
-    font-size: 0.8rem;
-    color: rgb(150, 150, 150);
+    font-size: 0.75rem;
+    color: var(--muted);
     flex-shrink: 0;
     white-space: nowrap;
 }
@@ -571,7 +702,9 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 
 .acm-contest-title {
     margin: 0 0 1rem 0;
-    font-size: 1.4rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
 }
 
 .acm-section-header {
@@ -579,11 +712,12 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 }
 
 .acm-section-title {
-    font-size: 0.95rem;
-    color: rgb(173, 173, 173);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
     margin: 0;
-    padding-bottom: 0.4rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
 }
 
 .acm-contest-body {
@@ -602,7 +736,7 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     max-width: 22rem;
 }
 
-/* ========== 题目网格 (两行) ========== */
+/* ========== 题目网格 ========== */
 .acm-problem-grid {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -615,70 +749,66 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     align-items: center;
     justify-content: center;
     padding: 0.85rem 0.4rem;
-    background-color: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.12s, border-color 0.12s;
     gap: 0.35rem;
 }
 
 .acm-problem-card:hover {
-    background-color: rgba(255, 255, 255, 0.06);
-    border-color: rgba(80, 140, 250, 0.3);
-    transform: translateY(-1px);
-}
-
-.acm-problem-card.submitted {
-    border-color: rgba(80, 200, 100, 0.3);
-    background-color: rgba(80, 200, 100, 0.06);
+    background-color: var(--hover);
+    border-color: var(--muted-dim);
 }
 
 .acm-problem-letter {
-    font-size: 1.5rem;
-    font-weight: bold;
-    color: rgb(80, 140, 250);
+    font-family: var(--font-mono);
+    font-size: 1.375rem;
+    font-weight: 600;
+    color: var(--fg);
 }
 
-.acm-problem-card.submitted .acm-problem-letter {
-    color: rgb(80, 200, 100);
-}
-
-.acm-problem-status {
+.acm-problem-status,
+.acm-status-badge {
+    display: inline-block;
+    text-align: center;
     font-size: 0.68rem;
-    padding: 0.15rem 0.45rem;
-    border-radius: 0.25rem;
-    background-color: rgba(255, 255, 255, 0.08);
-    color: rgb(150, 150, 150);
+    font-family: var(--font-mono);
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background-color: var(--hover);
+    color: var(--muted);
+}
+
+.acm-problem-card.submitted,
+.acm-problem-card.ac {
+    border-color: var(--ok-border);
+    background-color: var(--ok-bg);
+}
+
+.acm-problem-card.submitted .acm-problem-letter,
+.acm-problem-card.ac .acm-problem-letter {
+    color: var(--ok);
 }
 
 .acm-problem-card.submitted .acm-problem-status {
-    background-color: rgba(80, 200, 100, 0.15);
-    color: rgb(80, 200, 100);
-}
-
-/* ========== ACM 判题状态与记分板 ========== */
-.acm-problem-card.ac {
-    border-color: rgba(80, 200, 100, 0.35);
-    background-color: rgba(80, 200, 100, 0.06);
-}
-
-.acm-problem-card.ac .acm-problem-letter {
-    color: rgb(80, 200, 100);
+    background-color: var(--ok-bg);
+    color: var(--ok);
 }
 
 .acm-problem-card.attempted {
-    border-color: rgba(235, 110, 110, 0.28);
+    border-color: var(--err-border);
 }
 
 .acm-problem-card.attempted .acm-problem-letter {
-    color: rgb(235, 130, 130);
+    color: var(--err);
 }
 
 .acm-problem-status.status-ac,
 .acm-status-badge.status-ac {
-    background-color: rgba(80, 200, 100, 0.15);
-    color: rgb(80, 200, 100);
+    background-color: var(--ok-bg);
+    color: var(--ok);
 }
 
 .acm-problem-status.status-wa,
@@ -687,46 +817,74 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 .acm-status-badge.status-wa,
 .acm-status-badge.status-tle,
 .acm-status-badge.status-re {
-    background-color: rgba(235, 110, 110, 0.14);
-    color: rgb(235, 120, 120);
+    background-color: var(--err-bg);
+    color: var(--err);
 }
 
 .acm-problem-status.status-ce,
 .acm-problem-status.status-pe,
 .acm-status-badge.status-ce,
 .acm-status-badge.status-pe {
-    background-color: rgba(200, 170, 90, 0.14);
-    color: rgb(210, 180, 100);
-}
-
-.acm-status-badge {
-    display: inline-block;
-    text-align: center;
-    font-size: 0.68rem;
-    padding: 0.15rem 0.45rem;
-    border-radius: 0.25rem;
-    background-color: rgba(255, 255, 255, 0.08);
-    color: rgb(150, 150, 150);
+    background-color: var(--warn-bg);
+    color: var(--warn);
 }
 
 .acm-problem-penalty {
     font-size: 0.62rem;
-    color: rgb(255, 190, 80);
+    color: var(--warn);
 }
 
 .acm-problem-code {
-    font-size: 0.6rem;
-    color: rgb(140, 140, 140);
+    font-size: 0.62rem;
+    font-family: var(--font-mono);
+    color: var(--muted-dim);
 }
 
+/* ========== 机器占用 ========== */
+.acm-machine-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.acm-machine-label {
+    font-size: 0.8125rem;
+    color: var(--muted);
+}
+
+.acm-machine-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.acm-machine-btn {
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+}
+
+.acm-machine-btn.acm-machine-active,
+.acm-machine-btn.acm-machine-active:hover {
+    background-color: var(--ok-bg);
+    border-color: var(--ok);
+    color: var(--ok);
+    font-weight: 600;
+    box-shadow: none;
+}
+
+/* ========== 记分板与提交记录 ========== */
 .acm-scoreboard {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.75rem;
-    padding: 0.7rem 1rem;
-    margin: 0.75rem 0 1rem;
-    background-color: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    gap: 1.5rem;
+    padding: 0.85rem 1.1rem;
+    margin: 0.75rem 0 1.25rem;
+    background-color: var(--subtle);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
 }
 
@@ -740,32 +898,28 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     align-items: center;
 }
 
-.acm-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
 .acm-scoreboard-label {
-    font-size: 0.8rem;
-    color: rgb(150, 150, 150);
+    font-size: 0.75rem;
+    color: var(--muted);
 }
 
 .acm-scoreboard-value {
-    font-size: 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
     font-weight: 600;
-    color: #fff;
+    color: var(--fg);
 }
 
 .acm-scoreboard-value.acm-score-solved {
-    color: rgb(80, 200, 100);
+    color: var(--ok);
 }
 
 .acm-scoreboard-value.acm-score-penalty {
-    color: rgb(255, 190, 80);
+    color: var(--warn);
 }
 
 .acm-records-section {
-    margin-top: 1.25rem;
+    margin-top: 1.5rem;
 }
 
 .acm-records-header {
@@ -773,14 +927,20 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.75rem;
+}
+
+.acm-records-header .acm-section-title {
+    border-bottom: none;
+    padding-bottom: 0;
 }
 
 .acm-record-list {
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     overflow-y: auto;
     max-height: 24rem;
+    background-color: var(--bg);
 }
 
 .acm-record-row {
@@ -788,9 +948,9 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     grid-template-columns: 5.5rem 3rem 4rem minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.8rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    padding: 0.6rem 0.85rem;
+    font-size: 0.8125rem;
+    border-bottom: 1px solid var(--border);
 }
 
 .acm-record-row:last-child {
@@ -798,24 +958,27 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 }
 
 .acm-record-time {
-    color: rgb(140, 140, 140);
+    color: var(--muted-dim);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
 }
 
 .acm-record-problem {
-    color: rgb(80, 140, 250);
+    color: var(--fg);
+    font-family: var(--font-mono);
     font-weight: 600;
 }
 
 .acm-record-note {
-    color: rgb(160, 160, 160);
+    color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .acm-record-note.acm-record-note-counted {
-    color: rgb(255, 190, 80);
+    color: var(--warn);
 }
 
 .acm-record-form {
@@ -828,8 +991,8 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    font-size: 0.82rem;
-    color: rgb(173, 173, 173);
+    font-size: 0.8125rem;
+    color: var(--muted);
 }
 
 .acm-record-field .acm-select {
@@ -839,7 +1002,7 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 .acm-record-tip {
     margin: 0;
     font-size: 0.75rem;
-    color: rgb(140, 140, 140);
+    color: var(--muted-dim);
     line-height: 1.5;
 }
 
@@ -850,6 +1013,9 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     gap: 0;
     max-height: 28rem;
     overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background-color: var(--bg);
 }
 
 .acm-activity-item {
@@ -857,39 +1023,44 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.25rem;
-    padding: 0.5rem 0.6rem;
-    font-size: 0.82rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8125rem;
+    border-bottom: 1px solid var(--border);
     cursor: pointer;
-    transition: background-color 0.15s;
+    transition: background-color 0.12s;
+}
+
+.acm-activity-item:last-child {
+    border-bottom: none;
 }
 
 .acm-activity-item:hover {
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: var(--hover);
 }
 
 .acm-activity-user {
     font-weight: 600;
-    color: rgb(80, 140, 250);
+    color: var(--fg);
 }
 
 .acm-activity-action {
-    color: rgb(173, 173, 173);
+    color: var(--muted);
 }
 
 .acm-activity-problem {
-    color: rgb(80, 200, 100);
+    color: var(--fg);
+    font-family: var(--font-mono);
     font-weight: 500;
 }
 
 .acm-activity-time {
-    color: rgb(120, 120, 120);
+    color: var(--muted-dim);
     font-size: 0.72rem;
     margin-left: auto;
     flex-shrink: 0;
 }
 
-/* ========== 题目页 ========== */
+/* ========== 题目详情与代码页 ========== */
 .acm-problem-box {
     width: 100%;
     max-width: 62.5rem;
@@ -906,38 +1077,39 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 
 .acm-problem-title {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
 }
 
 .acm-branch-selector {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.85rem;
-    color: rgb(173, 173, 173);
+    font-size: 0.8125rem;
+    color: var(--muted);
     flex-shrink: 0;
 }
 
-/* ========== 代码区域 ========== */
 .acm-code-area {
     width: 100%;
     min-height: 20rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     overflow: hidden;
-    background-color: rgba(0, 0, 0, 0.2);
+    background-color: var(--code-bg);
     margin-bottom: 0.75rem;
 }
 
 .acm-code-viewer {
     margin: 0;
     padding: 1rem;
-    font-family: 'Consolas', 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 0.85rem;
-    line-height: 1.5;
+    line-height: 1.6;
     white-space: pre-wrap;
     word-break: break-all;
-    color: rgb(220, 220, 220);
+    color: var(--body);
     min-height: 20rem;
     max-height: 35rem;
     overflow-y: auto;
@@ -948,16 +1120,16 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background-color: rgba(255, 255, 255, 0.03);
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--subtle);
 }
 
 .acm-code-lang {
-    font-family: 'Consolas', 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 0.72rem;
     letter-spacing: 0.06em;
-    color: rgb(150, 150, 150);
+    color: var(--muted);
 }
 
 .acm-code-toolbar-actions {
@@ -967,25 +1139,18 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 }
 
 .acm-code-copy {
-    background-color: rgb(80, 140, 250);
-    border-color: rgb(80, 140, 250);
-    color: #ffffff;
-    font-weight: 600;
-    padding: 0.35rem 0.9rem;
-    box-shadow: 0 2px 6px rgba(80, 140, 250, 0.35);
+    background-color: var(--subtle);
+    border-color: var(--border);
+    color: var(--fg);
+    font-weight: 500;
+    padding: 0.3rem 0.8rem;
+    box-shadow: none;
 }
 
 .acm-code-copy:hover {
-    background-color: rgb(56, 116, 232);
-    border-color: rgb(56, 116, 232);
-    color: #ffffff;
-    transform: translateY(-1px);
-    box-shadow: 0 3px 10px rgba(80, 140, 250, 0.45);
-}
-
-.acm-code-copy:active {
-    transform: translateY(0);
-    box-shadow: 0 1px 4px rgba(80, 140, 250, 0.35);
+    background-color: var(--hover);
+    border-color: var(--muted-dim);
+    color: var(--fg);
 }
 
 .acm-code-editor-wrap {
@@ -1001,12 +1166,12 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     bottom: 0;
     margin: 0;
     padding: 1rem;
-    font-family: 'Consolas', 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 0.85rem;
-    line-height: 1.5;
+    line-height: 1.6;
     white-space: pre;
     overflow: hidden;
-    color: rgb(220, 220, 220);
+    color: var(--body);
     pointer-events: none;
     tab-size: 4;
 }
@@ -1020,101 +1185,86 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     max-height: 35rem;
     margin: 0;
     padding: 1rem;
-    font-family: 'Consolas', 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 0.85rem;
-    line-height: 1.5;
+    line-height: 1.6;
     white-space: pre;
     overflow: auto;
     tab-size: 4;
     background-color: transparent;
     color: transparent;
-    caret-color: rgb(220, 220, 220);
+    caret-color: var(--fg);
     border: none;
     outline: none;
     resize: vertical;
 }
 
 .acm-code-editor::placeholder {
-    color: rgb(120, 120, 120);
+    color: var(--muted-dim);
 }
 
 .acm-code-editor::selection {
-    background-color: rgba(80, 140, 250, 0.3);
+    background-color: rgba(128, 128, 128, 0.28);
 }
 
-/* C++ 语法高亮配色 */
 .acm-code-highlight .tok-kw,
-.acm-code-viewer .tok-kw {
-    color: #c678dd;
-}
-
+.acm-code-viewer .tok-kw { color: #c678dd; }
 .acm-code-highlight .tok-type,
-.acm-code-viewer .tok-type {
-    color: #e5c07b;
-}
-
+.acm-code-viewer .tok-type { color: #e5c07b; }
 .acm-code-highlight .tok-fn,
-.acm-code-viewer .tok-fn {
-    color: #61afef;
-}
-
+.acm-code-viewer .tok-fn { color: #61afef; }
 .acm-code-highlight .tok-str,
-.acm-code-viewer .tok-str {
-    color: #98c379;
-}
-
+.acm-code-viewer .tok-str { color: #98c379; }
 .acm-code-highlight .tok-num,
-.acm-code-viewer .tok-num {
-    color: #d19a66;
-}
-
+.acm-code-viewer .tok-num { color: #d19a66; }
 .acm-code-highlight .tok-com,
-.acm-code-viewer .tok-com {
-    color: #6b7280;
-    font-style: italic;
-}
-
+.acm-code-viewer .tok-com { color: #737373; font-style: italic; }
 .acm-code-highlight .tok-pre,
-.acm-code-viewer .tok-pre {
-    color: #e06c75;
-}
+.acm-code-viewer .tok-pre { color: #e06c75; }
+
+body.light-mode .acm-code-highlight .tok-kw,
+body.light-mode .acm-code-viewer .tok-kw { color: #a626a4; }
+body.light-mode .acm-code-highlight .tok-type,
+body.light-mode .acm-code-viewer .tok-type { color: #986801; }
+body.light-mode .acm-code-highlight .tok-fn,
+body.light-mode .acm-code-viewer .tok-fn { color: #4078f2; }
+body.light-mode .acm-code-highlight .tok-str,
+body.light-mode .acm-code-viewer .tok-str { color: #50a14f; }
+body.light-mode .acm-code-highlight .tok-num,
+body.light-mode .acm-code-viewer .tok-num { color: #b76b01; }
+body.light-mode .acm-code-highlight .tok-com,
+body.light-mode .acm-code-viewer .tok-com { color: #a0a1a7; }
+body.light-mode .acm-code-highlight .tok-pre,
+body.light-mode .acm-code-viewer .tok-pre { color: #e45649; }
 
 .acm-code-actions {
     display: flex;
     gap: 0.5rem;
 }
 
-.acm-btn:disabled,
-.acm-btn:disabled:hover {
-    opacity: 0.45;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-}
-
-/* ========== 代码历史版本 ========== */
 .acm-version-bar {
     display: flex;
     align-items: center;
     gap: 0.6rem;
     flex-wrap: wrap;
     margin-top: 0.6rem;
+    margin-bottom: 0.75rem;
 }
 
 .acm-version-label {
-    font-size: 0.8rem;
-    color: rgb(150, 150, 150);
+    font-size: 0.8125rem;
+    color: var(--muted);
 }
 
 .acm-version-select {
     padding: 0.3rem 0.5rem;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     min-width: 12rem;
 }
 
 .acm-version-hint {
     font-size: 0.75rem;
-    color: rgb(140, 140, 140);
+    color: var(--muted-dim);
 }
 
 .acm-rename-input {
@@ -1122,7 +1272,7 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     margin-bottom: 0.75rem;
 }
 
-/* ========== 轻提示 Toast ========== */
+/* ========== Toast 轻提示 ========== */
 .acm-toast-container {
     position: fixed;
     right: 1.25rem;
@@ -1138,14 +1288,14 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
 .acm-toast {
     max-width: 22rem;
     padding: 0.65rem 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-left: 3px solid rgb(80, 140, 250);
-    border-radius: 0.375rem;
-    background-color: rgba(38, 42, 52, 0.96);
-    color: rgb(230, 230, 230);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--fg);
+    border-radius: 0.5rem;
+    background-color: var(--subtle);
+    color: var(--fg);
     font-size: 0.875rem;
     line-height: 1.4;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     opacity: 0;
     transform: translateY(8px);
     transition: opacity 0.2s ease, transform 0.2s ease;
@@ -1156,22 +1306,10 @@ body.light-mode .menu a:hover { color: rgb(52, 120, 246); }
     transform: translateY(0);
 }
 
-.acm-toast-success {
-    border-left-color: rgb(80, 200, 120);
-}
+.acm-toast-success { border-left-color: var(--ok); }
+.acm-toast-error { border-left-color: var(--err); }
 
-.acm-toast-error {
-    border-left-color: rgb(250, 80, 80);
-}
-
-body.light-mode .acm-toast {
-    background-color: #ffffff;
-    color: rgb(40, 40, 40);
-    border-color: rgba(0, 0, 0, 0.1);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-}
-
-/* ========== 代码全屏查看 ========== */
+/* ========== 代码全屏 ========== */
 .acm-fullscreen {
     position: fixed;
     top: 0;
@@ -1189,11 +1327,11 @@ body.light-mode .acm-toast {
     flex-direction: column;
     width: 100%;
     height: 100%;
-    background-color: rgb(26, 29, 36);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 0.5rem;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
     overflow: hidden;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
 }
 
 .acm-fullscreen-header {
@@ -1201,15 +1339,15 @@ body.light-mode .acm-toast {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.6rem 1rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background-color: rgba(255, 255, 255, 0.03);
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background-color: var(--subtle);
 }
 
 .acm-fullscreen-title {
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     font-weight: 600;
-    color: rgb(210, 210, 210);
+    color: var(--fg);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1227,24 +1365,6 @@ body.light-mode .acm-toast {
     max-height: none;
     overflow: visible;
     padding: 1rem 1.25rem;
-}
-
-body.light-mode .acm-fullscreen {
-    background-color: rgba(240, 240, 240, 0.85);
-}
-
-body.light-mode .acm-fullscreen-panel {
-    background-color: #ffffff;
-    border-color: #ccc;
-}
-
-body.light-mode .acm-fullscreen-header {
-    border-bottom-color: rgba(0, 0, 0, 0.08);
-    background-color: rgba(0, 0, 0, 0.03);
-}
-
-body.light-mode .acm-fullscreen-title {
-    color: rgb(60, 60, 60);
 }
 
 /* ========== 模态框 ========== */
@@ -1266,7 +1386,7 @@ body.light-mode .acm-fullscreen-title {
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.6);
+    background-color: rgba(0, 0, 0, 0.65);
 }
 
 .acm-modal-content {
@@ -1277,25 +1397,31 @@ body.light-mode .acm-fullscreen-title {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
 }
 
 .acm-modal-content h3 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--fg);
 }
 
 .acm-modal-content p {
     margin: 0;
-    font-size: 0.9rem;
-    color: rgb(173, 173, 173);
+    font-size: 0.875rem;
+    color: var(--muted);
 }
 
 .acm-modal-error {
     display: none;
-    color: rgb(250, 80, 80);
+    color: var(--err);
     font-size: 0.8rem;
-    padding: 0.3rem 0.5rem;
-    background-color: rgba(250, 80, 80, 0.1);
+    padding: 0.4rem 0.6rem;
+    background-color: var(--err-bg);
     border-radius: 0.25rem;
 }
 
@@ -1303,301 +1429,23 @@ body.light-mode .acm-fullscreen-title {
     display: flex;
     gap: 0.5rem;
     justify-content: flex-end;
+    margin-top: 0.25rem;
 }
 
 .acm-modal-sm {
     max-width: 22rem;
 }
 
-/* ========== 亮色主题适配 ========== */
-body.light-mode .acm-btn {
-    color: rgb(80, 80, 80);
-    border-color: rgba(0, 0, 0, 0.15);
-}
-
-body.light-mode .acm-btn:hover {
-    background-color: rgba(0, 0, 0, 0.05);
-}
-
-body.light-mode .acm-btn-primary {
-    border-color: rgb(52, 120, 246);
-    color: rgb(52, 120, 246);
-}
-
-body.light-mode .acm-btn-primary:hover {
-    background-color: rgb(52, 120, 246);
-    color: #fff;
-}
-
-body.light-mode .acm-code-copy {
-    background-color: rgb(52, 120, 246);
-    border-color: rgb(52, 120, 246);
-    color: #fff;
-}
-
-body.light-mode .acm-code-copy:hover {
-    background-color: rgb(34, 102, 228);
-    border-color: rgb(34, 102, 228);
-    color: #fff;
-}
-
-body.light-mode .acm-btn-danger {
-    border-color: rgb(220, 50, 50);
-    color: rgb(220, 50, 50);
-}
-
-body.light-mode .acm-btn-danger:hover {
-    background-color: rgb(220, 50, 50);
-    color: #fff;
-}
-
-body.light-mode .acm-input {
-    background-color: rgba(0, 0, 0, 0.03);
-    border-color: rgba(0, 0, 0, 0.12);
-    color: #000;
-}
-
-body.light-mode .acm-select {
-    background-color: rgb(240, 240, 240);
-    border-color: rgba(0, 0, 0, 0.12);
-    color: #000;
-}
-
-body.light-mode .acm-user-badge {
-    background-color: rgba(0, 0, 0, 0.05);
-    color: rgb(100, 100, 100);
-}
-
-body.light-mode .acm-empty {
-    color: rgb(150, 150, 150);
-}
-
-body.light-mode .acm-section-title {
-    color: rgb(100, 100, 100);
-    border-bottom-color: rgba(0, 0, 0, 0.08);
-}
-
-body.light-mode .acm-topbar {
-    border-bottom-color: rgba(0, 0, 0, 0.08);
-}
-
-body.light-mode .acm-topbar-title {
-    color: #000;
-}
-
-body.light-mode .acm-back-link {
-    color: rgb(100, 100, 100);
-}
-
-body.light-mode .acm-auth-box {
-    background-color: #ffffff;
-    border-color: #ccc;
-    color: #000;
-}
-
-body.light-mode .acm-contest-card {
-    background-color: rgba(0, 0, 0, 0.02);
-    border-color: rgba(0, 0, 0, 0.06);
-}
-
-body.light-mode .acm-contest-card:hover {
-    background-color: rgba(0, 0, 0, 0.04);
-}
-
-body.light-mode .acm-contest-card-name {
-    color: #000;
-}
-
-body.light-mode .acm-contest-card-meta {
-    color: rgb(130, 130, 130);
-}
-
-body.light-mode .acm-problem-card {
-    background-color: rgba(0, 0, 0, 0.02);
-    border-color: rgba(0, 0, 0, 0.06);
-}
-
-body.light-mode .acm-problem-status {
-    background-color: rgba(0, 0, 0, 0.05);
-    color: rgb(130, 130, 130);
-}
-
-body.light-mode .acm-problem-card.submitted {
-    background-color: rgba(50, 180, 80, 0.06);
-    border-color: rgba(50, 180, 80, 0.3);
-}
-
-body.light-mode .acm-problem-card.submitted .acm-problem-status {
-    background-color: rgba(50, 180, 80, 0.12);
-    color: rgb(40, 140, 60);
-}
-
-body.light-mode .acm-problem-card.ac {
-    background-color: rgba(50, 180, 80, 0.06);
-    border-color: rgba(50, 180, 80, 0.3);
-}
-
-body.light-mode .acm-problem-card.attempted {
-    border-color: rgba(210, 80, 80, 0.25);
-}
-
-body.light-mode .acm-status-badge {
-    background-color: rgba(0, 0, 0, 0.05);
-    color: rgb(120, 120, 120);
-}
-
-body.light-mode .acm-status-badge.status-ac {
-    background-color: rgba(50, 180, 80, 0.12);
-    color: rgb(40, 140, 60);
-}
-
-body.light-mode .acm-status-badge.status-wa,
-body.light-mode .acm-status-badge.status-tle,
-body.light-mode .acm-status-badge.status-re {
-    background-color: rgba(210, 80, 80, 0.1);
-    color: rgb(190, 70, 70);
-}
-
-body.light-mode .acm-problem-penalty {
-    color: rgb(190, 120, 20);
-}
-
-body.light-mode .acm-problem-code {
-    color: rgb(130, 130, 130);
-}
-
-body.light-mode .acm-scoreboard {
-    background-color: rgba(0, 0, 0, 0.03);
-    border-color: rgba(0, 0, 0, 0.08);
-}
-
-body.light-mode .acm-scoreboard-label {
-    color: rgb(120, 120, 120);
-}
-
-body.light-mode .acm-scoreboard-value {
-    color: rgb(30, 30, 30);
-}
-
-body.light-mode .acm-scoreboard-value.acm-score-solved {
-    color: rgb(40, 140, 60);
-}
-
-body.light-mode .acm-scoreboard-value.acm-score-penalty {
-    color: rgb(190, 120, 20);
-}
-
-body.light-mode .acm-record-list {
-    border-color: rgba(0, 0, 0, 0.08);
-}
-
-body.light-mode .acm-record-row {
-    border-bottom-color: rgba(0, 0, 0, 0.05);
-}
-
-body.light-mode .acm-record-time {
-    color: rgb(130, 130, 130);
-}
-
-body.light-mode .acm-record-note {
-    color: rgb(110, 110, 110);
-}
-
-body.light-mode .acm-record-note.acm-record-note-counted {
-    color: rgb(190, 120, 20);
-}
-
-body.light-mode .acm-record-tip {
-    color: rgb(120, 120, 120);
-}
-
-body.light-mode .acm-activity-item {
-    border-bottom-color: rgba(0, 0, 0, 0.05);
-}
-
-body.light-mode .acm-activity-item:hover {
-    background-color: rgba(0, 0, 0, 0.03);
-}
-
-body.light-mode .acm-activity-action {
-    color: rgb(120, 120, 120);
-}
-
-body.light-mode .acm-activity-time {
-    color: rgb(150, 150, 150);
-}
-
-body.light-mode .acm-code-area {
-    border-color: rgba(0, 0, 0, 0.1);
-    background-color: rgba(0, 0, 0, 0.03);
-}
-
-body.light-mode .acm-code-viewer {
-    color: rgb(40, 40, 40);
-}
-
-body.light-mode .acm-code-toolbar {
-    border-bottom-color: rgba(0, 0, 0, 0.08);
-    background-color: rgba(0, 0, 0, 0.03);
-}
-
-body.light-mode .acm-code-lang {
-    color: rgb(110, 110, 110);
-}
-
-body.light-mode .acm-code-highlight {
-    color: rgb(40, 40, 40);
-}
-
-body.light-mode .acm-code-editor {
-    caret-color: rgb(40, 40, 40);
-}
-
-body.light-mode .acm-code-editor::placeholder {
-    color: rgb(150, 150, 150);
-}
-
-body.light-mode .acm-code-highlight .tok-kw,
-body.light-mode .acm-code-viewer .tok-kw {
-    color: #a626a4;
-}
-
-body.light-mode .acm-code-highlight .tok-type,
-body.light-mode .acm-code-viewer .tok-type {
-    color: #986801;
-}
-
-body.light-mode .acm-code-highlight .tok-fn,
-body.light-mode .acm-code-viewer .tok-fn {
-    color: #4078f2;
-}
-
-body.light-mode .acm-code-highlight .tok-str,
-body.light-mode .acm-code-viewer .tok-str {
-    color: #50a14f;
-}
-
-body.light-mode .acm-code-highlight .tok-num,
-body.light-mode .acm-code-viewer .tok-num {
-    color: #b76b01;
-}
-
-body.light-mode .acm-code-highlight .tok-com,
-body.light-mode .acm-code-viewer .tok-com {
-    color: #a0a1a7;
-}
-
-body.light-mode .acm-code-highlight .tok-pre,
-body.light-mode .acm-code-viewer .tok-pre {
-    color: #e45649;
-}
-
-body.light-mode .acm-modal-content p {
-    color: rgb(100, 100, 100);
-}
-
-/* ========== 响应式：平板 ========== */
+/* ========== 响应式 ========== */
 @media (max-width: 768px) {
+    html {
+        font-size: 15px;
+    }
+
+    .main-container {
+        padding: 0 1rem;
+    }
+
     .acm-contest-body {
         flex-direction: column;
     }
@@ -1636,9 +1484,17 @@ body.light-mode .acm-modal-content p {
         gap: 0.3rem;
     }
 
+    .acm-contest-card-right {
+        margin-left: 0;
+    }
+
     .acm-auth-box {
         padding: 1.5rem;
         max-width: 28rem;
+    }
+
+    .box {
+        padding: 1.25rem;
     }
 }
 
@@ -1657,64 +1513,6 @@ body.light-mode .acm-modal-content p {
         margin-top: 1rem;
     }
 
-    .acm-topbar {
-        gap: 0.5rem;
-    }
-}
-
-/* ========== 手机端适配（仅 <768px 生效，不影响 PC 端） ========== */
-
-/* 首页：手机改为上下堆叠布局（PC 保持左右分屏 fixed 布局不变） */
-@media (max-width: 768px) {
-    .index-page .index-picture {
-        position: relative;
-        top: auto;
-        left: auto;
-        width: 100%;
-        height: 45vh;
-        bottom: auto;
-    }
-
-    .index-page .index-picture img {
-        margin-left: 0;
-        transform: none;
-    }
-
-    .index-page .index-content {
-        position: relative;
-        top: auto;
-        right: auto;
-        width: 100%;
-        bottom: auto;
-        padding: 1rem 1.25rem 2.5rem;
-    }
-}
-
-/* 导航栏：小屏允许换行居中、加大点击区域 */
-@media (max-width: 480px) {
-    .menu {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.25rem;
-        margin-top: 0.75rem;
-    }
-
-    .menu a {
-        margin: 0;
-        padding: 0.4rem 0.55rem;
-        min-height: 2.5rem;
-        display: inline-flex;
-        align-items: center;
-    }
-
-    body {
-        padding-top: 9.5rem;
-    }
-}
-
-/* ACM 页：小屏细节调整 */
-@media (max-width: 480px) {
     .acm-topbar {
         gap: 0.5rem;
     }

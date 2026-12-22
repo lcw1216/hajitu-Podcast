@@ -3,33 +3,62 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title >首页-哈基图的妙妙屋</title>
+        <title>xcpc训练工具 - 哈基图的妙妙屋</title>
         <link rel="stylesheet" href="Podcast.css">
     </head>
     <body class="index-page">
         <nav>
             <div class="nav-content">
-                <div class="top-nav">
-                    <div class="logo">哈基图的妙妙屋</div>
-                    <button class="theme-btn" onclick="toggleTheme()"></button>
+                <div class="nav-left">
+                    <a class="logo" href="index.html">
+                        <svg class="logo-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                        哈基图的妙妙屋
+                    </a>
+                    <div class="menu">
+                        <a href="index.html" class="active">简介</a>
+                        <a href="probelm-set.html">题目集</a>
+                        <a href="acm-groupwork.html">ACM-GroupWork</a>
+                    </div>
                 </div>
-                <div class="menu">
-                    <a href="index.html" class="active">简介</a>
-                    <a href="probelm-set.html">题目集</a>
-                    <a href="acm-groupwork.html">ACM-GroupWork</a>
+                <div class="top-nav">
+                    <button class="theme-btn" onclick="toggleTheme()" aria-label="切换主题" title="切换主题"></button>
                 </div>
             </div>
         </nav>
+
         <div class="main-container">
-            <div class="index-picture">
-                <img src="index-picture/index-left-picture.png" alt="首页图片">
-            </div>
-            <div class="index-content">
-                <div class="index-art">目前的主要功能是和队友vp</div>
-                <div class="index-art">也许以后会整理题目集吧</div>
+            <section class="index-hero">
+                <a class="hero-release" href="acm-groupwork.html">
+                    <span>VP</span>组队训练与题单工具
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+                </a>
+                <h1 class="hero-title">xcpc训练工具</h1>
+                <p class="hero-tagline">和队友一起 VP：同步比赛进度、罚时和代码版本，另配一份可以打勾的题单。</p>
+                <div class="hero-actions">
+                    <a class="cpui-btn cpui-btn-primary" href="acm-groupwork.html">
+                        进入比赛大厅
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg>
+                    </a>
+                    <a class="cpui-btn cpui-btn-secondary" href="probelm-set.html">浏览题目集</a>
+                </div>
+            </section>
+
+            <div class="index-features">
+                <div class="index-feature">
+                    <p class="title">组队 VP</p>
+                    <p class="desc">创建比赛、查看分支和机器占用状态，A~N 共 14 道题的过题与罚时实时统计。</p>
+                </div>
+                <div class="index-feature">
+                    <p class="title">代码与版本</p>
+                    <p class="desc">每道题保留历史提交版本，支持 C++ 语法高亮、一键复制和全屏查看。</p>
+                </div>
+                <div class="index-feature">
+                    <p class="title">题目集</p>
+                    <p class="desc">按算法分类整理题单，支持题名搜索、难度上限筛选和完成进度标记。</p>
+                </div>
             </div>
         </div>
-        
+
         <script src="script.js"></script>
     </body>
 </html>

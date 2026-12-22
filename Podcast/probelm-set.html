@@ -10,63 +10,65 @@
                 display: flex;
                 width: 100%;
                 max-width: 100%;
-                min-height: calc(100vh - 4.375rem);
+                min-height: calc(100vh - 4rem);
                 margin-top: 0;
             }
 
             .ps-sidebar {
                 width: 16.25rem;
                 flex-shrink: 0;
-                padding: 1.875rem 1.25rem;
-                border-right: 1px solid rgba(255, 255, 255, 0.06);
-                color: #d1d5db;
-                font-size: 0.9375rem;
+                padding: 1.5rem 1rem;
+                border-right: 1px solid var(--border);
+                background-color: var(--bg);
+                color: var(--body);
+                font-size: 0.875rem;
                 line-height: 1.6;
                 position: sticky;
-                top: 5.5rem;
-                max-height: calc(100vh - 6.5rem);
+                top: 4rem;
+                max-height: calc(100vh - 4rem);
                 overflow-y: auto;
                 overscroll-behavior: contain;
                 scrollbar-width: thin;
-                scrollbar-color: rgba(255,255,255,0.15) transparent;
+                scrollbar-color: var(--border) transparent;
             }
             .ps-sidebar::-webkit-scrollbar { width: 5px; }
-            .ps-sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+            .ps-sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
             .ps-sidebar::-webkit-scrollbar-track { background: transparent; }
 
             .ps-search {
                 width: 100%;
-                padding: 0.5rem 0.75rem;
+                padding: 0.45rem 0.75rem;
                 margin-bottom: 1rem;
-                border: 1px solid rgba(255, 255, 255, 0.12);
+                border: 1px solid var(--border);
                 border-radius: 0.375rem;
-                background-color: rgba(255, 255, 255, 0.04);
-                color: #fff;
-                font-size: 0.85rem;
+                background-color: var(--subtle);
+                color: var(--fg);
+                font-size: 0.8125rem;
                 outline: none;
                 box-sizing: border-box;
             }
-            .ps-search:focus { border-color: rgb(80, 140, 250); }
-            .ps-search::placeholder { color: #6b7280; }
+            .ps-search:focus { border-color: var(--muted); }
+            .ps-search::placeholder { color: var(--muted-dim); }
 
             .ps-filter-row {
                 display: flex;
                 align-items: center;
                 gap: 0.5rem;
-                margin-bottom: 0.75rem;
-                font-size: 0.8rem;
-                color: #9ca3af;
+                margin-bottom: 1rem;
+                font-size: 0.75rem;
+                color: var(--muted);
             }
             .ps-filter-row select {
                 flex: 1;
                 padding: 0.35rem 0.5rem;
-                border: 1px solid rgba(255, 255, 255, 0.12);
+                border: 1px solid var(--border);
                 border-radius: 0.375rem;
-                background-color: rgb(26, 29, 36);
-                color: #fff;
-                font-size: 0.8rem;
+                background-color: var(--subtle);
+                color: var(--fg);
+                font-size: 0.75rem;
                 outline: none;
             }
+            .ps-filter-row select option { background-color: var(--bg); color: var(--fg); }
 
             .ps-group { margin-bottom: 0.25rem; }
 
@@ -76,16 +78,16 @@
                 justify-content: space-between;
                 padding: 0.4rem 0.6rem;
                 cursor: pointer;
-                color: #e5e7eb;
+                color: var(--fg);
                 font-weight: 500;
                 border-radius: 0.375rem;
                 user-select: none;
             }
-            .ps-group-label:hover { color: #fff; }
+            .ps-group-label:hover { background-color: var(--hover); }
 
             .ps-group-label::after {
                 content: "›";
-                color: #6b7280;
+                color: var(--muted-dim);
                 font-size: 1.1rem;
                 line-height: 1;
                 transform: rotate(90deg);
@@ -94,8 +96,9 @@
             .ps-group.open > .ps-group-label::after { transform: rotate(0deg); }
 
             .ps-group-label .ps-progress {
-                font-size: 0.72rem;
-                color: #6b7280;
+                font-size: 0.7rem;
+                font-family: var(--font-mono);
+                color: var(--muted-dim);
                 font-weight: 400;
                 margin-left: 0.5rem;
             }
@@ -104,7 +107,7 @@
                 list-style: none;
                 margin: 0.25rem 0 0.25rem 0.75rem;
                 padding: 0;
-                border-left: 1px solid rgba(255, 255, 255, 0.08);
+                border-left: 1px solid var(--border);
                 max-height: 0;
                 overflow: hidden;
                 transition: max-height 0.25s ease;
@@ -117,43 +120,46 @@
                 align-items: center;
                 gap: 0.4rem;
                 padding: 0.4rem 0.75rem;
-                color: #9ca3af;
+                color: var(--muted);
                 text-decoration: none;
-                border-radius: 0.25rem;
-                font-size: 0.875rem;
+                border-radius: 0.375rem;
+                font-size: 0.8125rem;
             }
-            .ps-subitems li a:hover { color: #fff; background: rgba(255,255,255,0.04); }
-            .ps-subitems li a.active { color: rgb(80, 140, 250); font-weight: 600; }
+            .ps-subitems li a:hover { color: var(--fg); background: var(--hover); }
+            .ps-subitems li a.active { color: var(--fg); background: var(--hover); font-weight: 500; }
             .ps-subitems li a .ps-sub-count {
                 font-size: 0.7rem;
-                color: #6b7280;
+                font-family: var(--font-mono);
+                color: var(--muted-dim);
                 flex-shrink: 0;
             }
 
             .ps-main {
                 flex: 1;
-                padding: 1.875rem 2.5rem;
+                padding: 2rem 2.5rem;
                 min-width: 0;
+                max-width: 64rem;
             }
 
             .ps-title {
-                font-size: 2.25rem;
-                font-weight: 700;
-                color: #6b7280;
-                margin: 0 0 0.25rem 0;
+                font-size: 1.875rem;
+                font-weight: 600;
+                letter-spacing: -0.025em;
+                color: var(--fg);
+                margin: 0 0 0.375rem 0;
             }
 
             .ps-subtitle {
-                font-size: 0.9rem;
-                color: #6b7280;
-                margin: 0 0 1.25rem 0;
+                font-size: 0.875rem;
+                color: var(--muted);
+                margin: 0 0 1.5rem 0;
             }
 
             .ps-card {
-                background-color: rgb(14, 17, 23);
-                border: 1px solid #000;
-                border-radius: 0.625rem;
-                box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.5);
+                background-color: var(--bg);
+                border: 1px solid var(--border);
+                border-radius: 0.5rem;
+                box-shadow: none;
                 overflow: hidden;
             }
 
@@ -162,10 +168,11 @@
                 align-items: center;
                 justify-content: space-between;
                 padding: 0.875rem 1.25rem;
-                background-color: rgba(255, 255, 255, 0.02);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-                color: #e5e7eb;
-                font-size: 1rem;
+                background-color: var(--subtle);
+                border-bottom: 1px solid var(--border);
+                color: var(--fg);
+                font-size: 0.9375rem;
+                font-weight: 500;
                 cursor: pointer;
                 user-select: none;
             }
@@ -173,17 +180,18 @@
                 display: inline-flex;
                 width: 1.5rem;
                 height: 1.5rem;
-                background-color: rgb(80, 140, 250);
-                color: #fff;
-                border-radius: 0.25rem;
+                background-color: var(--hover);
+                border: 1px solid var(--border);
+                color: var(--fg);
+                border-radius: 0.375rem;
                 align-items: center;
                 justify-content: center;
-                font-size: 0.875rem;
+                font-size: 0.8rem;
                 margin-right: 0.625rem;
             }
             .ps-card-head .ps-name { display: flex; align-items: center; flex: 1; }
             .ps-card-head .ps-toggle {
-                color: #6b7280;
+                color: var(--muted);
                 font-size: 1.1rem;
                 transition: transform 0.2s;
             }
@@ -200,34 +208,35 @@
                 display: flex;
                 align-items: center;
                 padding: 0.75rem 1.25rem;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-                color: #d1d5db;
-                font-size: 0.9375rem;
+                border-bottom: 1px solid var(--border);
+                color: var(--body);
+                font-size: 0.875rem;
                 cursor: pointer;
-                transition: background-color 0.15s ease;
+                transition: background-color 0.12s ease;
             }
-            .ps-problem:hover { background-color: rgba(255, 255, 255, 0.03); }
+            .ps-problem:hover { background-color: var(--hover); }
             .ps-problem:last-child { border-bottom: none; }
 
             .ps-problem .ps-dot {
                 display: inline-flex;
-                width: 1.25rem;
-                height: 1.25rem;
-                background-color: #22c55e;
+                width: 1.2rem;
+                height: 1.2rem;
+                background-color: var(--ok);
                 border-radius: 50%;
                 align-items: center;
                 justify-content: center;
-                color: #fff;
-                font-size: 0.75rem;
+                color: #0a0a0a;
+                font-size: 0.7rem;
                 margin-right: 0.75rem;
                 flex-shrink: 0;
             }
-            .ps-problem .ps-dot.dim { background-color: #4b5563; }
+            .ps-problem .ps-dot.dim { background-color: transparent; border: 1px solid var(--border); color: transparent; }
             .ps-problem .ps-text { flex: 1; min-width: 0; }
-            .ps-problem .ps-text a { color: rgb(80, 140, 250); text-decoration: none; }
-            .ps-problem .ps-text a:hover { text-decoration: underline; }
-            .ps-problem .ps-text .ps-problem-name { color: #d1d5db; }
-            .ps-problem .ps-text a.ps-link { color: rgb(80, 140, 250); }
+            .ps-problem .ps-text a { color: var(--fg); text-decoration: none; }
+            .ps-problem .ps-text a:hover { text-decoration: underline; text-underline-offset: 3px; }
+            .ps-problem .ps-text .ps-problem-name { color: var(--fg); }
+            .ps-problem .ps-text a.ps-link { color: var(--fg); }
+            .ps-problem.done .ps-problem-name { color: var(--muted); }
 
             .ps-problem .ps-rating {
                 flex-shrink: 0;
@@ -250,49 +259,35 @@
             }
             .ps-problem .ps-tag {
                 font-size: 0.68rem;
-                padding: 0.1rem 0.4rem;
+                padding: 0.1rem 0.45rem;
                 border-radius: 999px;
-                background: rgba(255,255,255,0.06);
-                color: #9ca3af;
+                background: var(--hover);
+                color: var(--muted);
                 white-space: nowrap;
             }
 
-            .ps-empty { text-align: center; color: #6b7280; padding: 2rem 1rem; font-size: 0.9rem; }
+            .ps-empty { text-align: center; color: var(--muted-dim); padding: 2rem 1rem; font-size: 0.875rem; }
 
-            .ps-footer { text-align: center; color: #6b7280; font-size: 0.8rem; padding: 1.5rem 0; }
+            .ps-footer { text-align: center; color: var(--muted-dim); font-size: 0.75rem; padding: 1.5rem 0; }
 
-            body.light-mode .ps-sidebar { color: #374151; border-right-color: rgba(0,0,0,0.08); }
-            body.light-mode .ps-search { background-color: rgba(0,0,0,0.03); border-color: rgba(0,0,0,0.12); color: #000; }
-            body.light-mode .ps-filter-row select { background-color: rgb(240,240,240); border-color: rgba(0,0,0,0.12); color: #000; }
-            body.light-mode .ps-group-label { color: #111827; }
-            body.light-mode .ps-subitems { border-left-color: rgba(0,0,0,0.1); }
-            body.light-mode .ps-subitems li a { color: #4b5563; }
-            body.light-mode .ps-subitems li a:hover { color: #111827; background: rgba(0,0,0,0.04); }
-            body.light-mode .ps-subitems li a.active { color: rgb(52, 120, 246); }
-            body.light-mode .ps-title { color: #6b7280; }
-            body.light-mode .ps-subtitle { color: #6b7280; }
-            body.light-mode .ps-card-head { color: #111827; background-color: rgba(0,0,0,0.02); border-bottom-color: rgba(0,0,0,0.06); }
-            body.light-mode .ps-problem { color: #374151; border-bottom-color: rgba(0,0,0,0.04); }
-            body.light-mode .ps-problem:hover { background-color: rgba(0,0,0,0.03); }
-            body.light-mode .ps-problem .ps-dot.dim { background-color: #cbd5e1; color: #6b7280; }
-            body.light-mode .ps-problem .ps-text .ps-problem-name { color: #374151; }
-            body.light-mode .ps-problem { background-color: #ffffff; }
-            body.light-mode .ps-card { background-color: #ffffff; }
-            body.light-mode .ps-problem .ps-tag { background: rgba(0,0,0,0.05); color: #6b7280; }
+            body.light-mode .ps-rating.r-0 { color: #525252; }
+            body.light-mode .ps-rating.r-1 { color: #15803d; background: rgba(22,163,74,0.1); }
+            body.light-mode .ps-rating.r-2 { color: #2563eb; background: rgba(37,99,235,0.1); }
+            body.light-mode .ps-rating.r-3 { color: #9333ea; background: rgba(147,51,234,0.1); }
 
             @media (max-width: 768px) {
                 .ps-wrap { flex-direction: column; }
                 .ps-sidebar {
                     width: 100%;
                     border-right: none;
-                    border-bottom: 1px solid rgba(255,255,255,0.06);
+                    border-bottom: 1px solid var(--border);
                     padding: 1rem;
                     position: static;
                     max-height: none;
                     overflow-y: visible;
                 }
-                .ps-main { padding: 1.25rem; }
-                .ps-title { font-size: 1.75rem; }
+                .ps-main { padding: 1.25rem; max-width: 100%; }
+                .ps-title { font-size: 1.5rem; }
                 .ps-card.open .ps-card-body { max-height: none; }
                 .ps-group.open > .ps-subitems { max-height: none; }
                 .ps-problem { padding: 0.65rem 0.875rem; font-size: 0.875rem; }
@@ -306,14 +301,19 @@
     <body class="probelm-page">
         <nav>
             <div class="nav-content">
-                <div class="top-nav">
-                    <div class="logo">哈基图的妙妙屋</div>
-                    <button class="theme-btn" onclick="toggleTheme()"></button>
+                <div class="nav-left">
+                    <a class="logo" href="index.html">
+                        <svg class="logo-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                        哈基图的妙妙屋
+                    </a>
+                    <div class="menu">
+                        <a href="index.html">简介</a>
+                        <a href="probelm-set.html" class="active">题目集</a>
+                        <a href="acm-groupwork.html">ACM-GroupWork</a>
+                    </div>
                 </div>
-                <div class="menu">
-                    <a href="index.html">简介</a>
-                    <a href="probelm-set.html" class="active">题目集</a>
-                    <a href="acm-groupwork.html">ACM-GroupWork</a>
+                <div class="top-nav">
+                    <button class="theme-btn" onclick="toggleTheme()" aria-label="切换主题" title="切换主题"></button>
                 </div>
             </div>
         </nav>
