@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Plus, Trash2, LogOut } from 'lucide-react'
 import { api, timeAgo, type Contest, type User } from '@/lib/api'
@@ -16,6 +16,14 @@ interface Props {
   currentUser: User
   onLogout: () => void
   onNavigate: (hash: string) => void
+}
+
+function contestLocalYear(createdAt: string): number {
+  const s = String(createdAt || '').trim()
+  const d = new Date(/Z$|[+-]\d{2}:\d{2}$/.test(s) ? s : s.replace(' ', 'T') + 'Z')
+  if (!isNaN(d.getTime())) return d.getFullYear()
+  const m = s.match(/^(\d{4})/)
+  return m ? Number(m[1]) : 0
 }
 
 export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
@@ -84,6 +92,20 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
 
   const isAdmin = !!currentUser.is_admin
 
+  const yearGroups = useMemo(() => {
+    const map = new Map<number, Contest[]>()
+    const list = [...(contests || [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    for (const c of list) {
+      const y = contestLocalYear(c.created_at)
+      const bucket = map.get(y)
+      if (bucket) bucket.push(c)
+      else map.set(y, [c])
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([year, items]) => ({ year, items }))
+  }, [contests])
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <Card className="shadow-sm">
@@ -108,31 +130,40 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
               {isAdmin ? '暂无比赛，点击上方按钮创建一个吧' : '暂无比赛'}
             </div>
           )}
-          {contests?.map((c) => (
-            <div
-              key={c.id}
-              onClick={() => onNavigate(`contest/${c.id}`)}
-              className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-accent/50"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-[15px] font-medium text-foreground">{c.name}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  创建者：{c.creator_name || '未知'} · {timeAgo(c.created_at)}
-                </div>
+          {yearGroups.map((g, gi) => (
+            <section key={g.year} className={gi === 0 ? 'space-y-2.5' : 'space-y-2.5 pt-3'}>
+              <div className="flex items-center gap-3 pb-0.5">
+                <h3 className="font-mono text-base font-semibold tracking-tight text-foreground">{g.year}</h3>
+                <Badge variant="secondary" className="font-mono text-xs">{g.items.length} 场</Badge>
+                <div className="h-px flex-1 bg-border" />
               </div>
-              {isAdmin && (
-                <Button
-                  variant="destructive"
-                  size="xs"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setDeleteTarget(c)
-                  }}
+              {g.items.map((c) => (
+                <div
+                  key={c.id}
+                  onClick={() => onNavigate(`contest/${c.id}`)}
+                  className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-accent/50"
                 >
-                  <Trash2 /> 删除
-                </Button>
-              )}
-            </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] font-medium text-foreground">{c.name}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      创建者：{c.creator_name || '未知'} · {timeAgo(c.created_at)}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <Button
+                      variant="destructive"
+                      size="xs"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDeleteTarget(c)
+                      }}
+                    >
+                      <Trash2 /> 删除
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
           ))}
         </CardContent>
       </Card>
