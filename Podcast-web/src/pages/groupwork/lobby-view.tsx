@@ -135,7 +135,6 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
 
       {yearGroups.map((g) => {
         const isOpen = !!openYears[g.year]
-        const newest = g.items[0]
         return (
           <Card key={g.year} className={`shadow-sm transition-colors ${isOpen ? 'ring-1 ring-primary/30' : ''}`}>
             <button
@@ -148,15 +147,10 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
                 {isOpen ? <FolderOpen className="size-6" /> : <Folder className="size-6" />}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-2">
+                <div className="flex items-baseline gap-2">
                   <span className="font-mono text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{g.year}</span>
-                  <span className="text-sm text-muted-foreground">年比赛板块</span>
+                  <span className="text-sm text-muted-foreground">年</span>
                 </div>
-                {newest && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    共收录 {g.items.length} 场比赛 · 最近创建：{timeAgo(newest.created_at)}
-                  </div>
-                )}
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <Badge variant="secondary" className="px-2.5 py-0.5 font-mono text-sm">{g.items.length} 场</Badge>
