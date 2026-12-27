@@ -35,10 +35,13 @@ export function HomePage() {
             <Button asChild variant="secondary" size="lg" className="rounded-full px-6">
               <a href="probelm-set.html">浏览题目集</a>
             </Button>
+            <Button asChild variant="secondary" size="lg" className="rounded-full px-6">
+              <a href="board.html">排行榜回放</a>
+            </Button>
           </div>
         </section>
 
-        <section className="mx-auto mt-2 mb-16 grid max-w-[60rem] grid-cols-1 gap-8 sm:grid-cols-3 sm:gap-x-10">
+        <section className="mx-auto mt-2 mb-16 grid max-w-[60rem] grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 sm:gap-x-8">
           <div className="border-t border-border pt-4">
             <h2 className="mb-1.5 text-[15px] font-semibold tracking-tight">组队 VP</h2>
             <p className="text-[13px] leading-relaxed text-muted-foreground">
@@ -55,6 +58,12 @@ export function HomePage() {
             <h2 className="mb-1.5 text-[15px] font-semibold tracking-tight">题目集</h2>
             <p className="text-[13px] leading-relaxed text-muted-foreground">
               按算法分类整理题单，支持题名搜索、难度上限筛选和完成进度标记。
+            </p>
+          </div>
+          <div className="border-t border-border pt-4">
+            <h2 className="mb-1.5 text-[15px] font-semibold tracking-tight">排行榜回放</h2>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">
+              加载 .srk.json 实时回放比赛过程，支持倍速、进度拖动、封榜模拟与首杀高亮。
             </p>
           </div>
         </section>

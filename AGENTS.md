@@ -8,7 +8,8 @@
 - 禁止提交密钥（`*.pem`）、`.env`、`acm.db*`、临时预览文件；这些已在 `.gitignore` 中，不要强行 `git add -f`。
 
 ## 项目结构
-- `Podcast-web/`：React 19 + Vite 6 + Tailwind 4 + shadcn/ui 前端。多页入口在 `main.tsx` 按文件名切换（`index.html`、`probelm-set.html`、`acm-groupwork.html`、`admin.html`），新增页面需同步 `vite.config.ts` 的 `rollupOptions.input`。
+- `Podcast-web/`：React 19 + Vite 6 + Tailwind 4 + shadcn/ui 前端。多页入口在 `main.tsx` 按文件名切换（`index.html`、`probelm-set.html`、`acm-groupwork.html`、`admin.html`、`board.html`），新增页面需同步 `vite.config.ts` 的 `rollupOptions.input`。
+- `board.html`（排行榜回放）：纯前端功能（`src/pages/board-page.tsx` + `src/lib/srk.ts`），解析 `srk 0.3.x` JSON（XCPCIO/algoUX 格式），默认 fetch 相对路径 `playground.srk.json`（在 `Podcast-web/public/` 随构建进入 `dist/`），支持本地文件选择/拖拽覆盖。计分规则取 `sorter.config`（`AC`/`FB` 为通过，`noPenaltyResults` 不计罚，`timePrecision`/`timeRounding` 取整），终榜名次排序为 `题数降序 → 罚时升序 → 原行序`。
   - 构建命令：`cd Podcast-web && npm run build`（含 `tsc -b`）。
 - `Podcast/server.js`：Express + `better-sqlite3`（WAL 模式，开启外键约束）后端，监听 `PORT`（线上 3000）。数据库表结构迁移需幂等（先 `PRAGMA table_info` 检查再加列）。
 - 管理员功能：`users.is_admin` 标识管理员；`/api/admin/*` 统一由 `requireAdmin` 校验；前端 `admin.html` 为独立后台，管理员在前台登录后导航栏显示“管理后台”入口并可免二次登录进入。
