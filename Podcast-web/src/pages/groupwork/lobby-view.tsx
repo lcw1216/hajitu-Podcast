@@ -82,23 +82,31 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
     }
   }
 
+  const isAdmin = !!currentUser.is_admin
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <Card className="shadow-sm">
         <CardHeader className="flex flex-wrap items-center gap-3 border-b border-border">
           <CardTitle className="text-base font-semibold">比赛大厅</CardTitle>
           <Badge variant="secondary" className="font-mono">{currentUser.username}</Badge>
-          <Button size="sm" className="ml-auto" onClick={() => { setNewName(''); setCreateError(''); setCreateOpen(true) }}>
-            <Plus className="size-4" /> 创建新比赛
-          </Button>
-          <Button variant="outline" size="sm" onClick={logout}>
-            <LogOut className="size-4" /> 退出登录
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {isAdmin && (
+              <Button size="sm" onClick={() => { setNewName(''); setCreateError(''); setCreateOpen(true) }}>
+                <Plus className="size-4" /> 创建新比赛
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={logout}>
+              <LogOut className="size-4" /> 退出登录
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2.5 pt-2">
           {contests === null && <div className="py-8 text-center text-sm text-muted-foreground">加载中...</div>}
           {contests !== null && contests.length === 0 && (
-            <div className="py-10 text-center text-sm text-muted-foreground">暂无比赛，点击上方按钮创建一个吧</div>
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              {isAdmin ? '暂无比赛，点击上方按钮创建一个吧' : '暂无比赛'}
+            </div>
           )}
           {contests?.map((c) => (
             <div
@@ -112,16 +120,18 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
                   创建者：{c.creator_name || '未知'} · {timeAgo(c.created_at)}
                 </div>
               </div>
-              <Button
-                variant="destructive"
-                size="xs"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setDeleteTarget(c)
-                }}
-              >
-                <Trash2 /> 删除
-              </Button>
+              {isAdmin && (
+                <Button
+                  variant="destructive"
+                  size="xs"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDeleteTarget(c)
+                  }}
+                >
+                  <Trash2 /> 删除
+                </Button>
+              )}
             </div>
           ))}
         </CardContent>

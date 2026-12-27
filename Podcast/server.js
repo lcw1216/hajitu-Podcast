@@ -419,18 +419,18 @@ app.get('/api/contests', (req, res) => {
   res.json({ contests });
 });
 
-app.post('/api/contests', requireAuth, (req, res) => {
+app.post('/api/contests', requireAdmin, (req, res) => {
   const { name } = req.body;
   if (!name || !name.trim()) {
     return res.status(400).json({ error: '比赛名不能为空' });
   }
 
-  const result = db.prepare('INSERT INTO contests (name, creator_id) VALUES (?, ?)').run(name.trim(), req.session.userId);
+  const result = db.prepare('INSERT INTO contests (name, creator_id) VALUES (?, ?)').run(name.trim(), req.adminUser.id);
   const contest = db.prepare('SELECT * FROM contests WHERE id = ?').get(result.lastInsertRowid);
   res.json({ success: true, contest });
 });
 
-app.delete('/api/contests/:id', requireAuth, (req, res) => {
+app.delete('/api/contests/:id', requireAdmin, (req, res) => {
   const contestId = req.params.id;
 
   const contest = db.prepare('SELECT * FROM contests WHERE id = ?').get(contestId);
@@ -867,9 +867,12 @@ app.post('/api/admin/users/:id/password', requireAdmin, (req, res) => {
   if (password.length < 3) {
     return res.status(400).json({ error: '密码至少3个字符' });
   }
-  const target = db.prepare('SELECT id FROM users WHERE id = ?').get(targetId);
+  const target = db.prepare('SELECT id, is_admin FROM users WHERE id = ?').get(targetId);
   if (!target) {
     return res.status(404).json({ error: '用户不存在' });
+  }
+  if (target.is_admin && target.id !== req.adminUser.id) {
+    return res.status(403).json({ error: '不能重置其他管理员的密码' });
   }
   const salt = crypto.randomBytes(16).toString('hex');
   const passwordHash = hashPassword(password, salt);

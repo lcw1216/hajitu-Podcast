@@ -502,6 +502,8 @@ function AdminDashboard({
                               <Button
                                 variant="outline"
                                 size="xs"
+                                disabled={u.is_admin && !isSelf}
+                                title={u.is_admin && !isSelf ? '不能重置其他管理员的密码' : undefined}
                                 onClick={() => { setPwdTarget(u); setNewPassword('') }}
                               >
                                 <KeyRound /> 重置密码
