@@ -143,6 +143,61 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
     return [Math.ceil(n * 0.1), Math.ceil(n * 0.3), Math.ceil(n * 0.6)]
   }, [ended, mergedModel, boardState])
 
+  const ownRow = boardState?.rows.find((r) => r.rowIdx === ownRowIdx) || null
+
+  function renderBoardRow(row: NonNullable<typeof boardState>['rows'][number], keyPrefix: string, pinned = false) {
+    const isOwn = row.rowIdx === ownRowIdx
+    const t = mergedModel!.getTeam(row.rowIdx)
+    const medal = medalThresholds && row.rank <= medalThresholds[2]
+      ? row.rank <= medalThresholds[0] ? 1 : row.rank <= medalThresholds[1] ? 2 : 3
+      : 0
+    return (
+      <tr
+        key={`${keyPrefix}-${row.rowIdx}`}
+        className={`border-b last:border-0 ${pinned ? 'border-b-2 border-border bg-primary/10 font-medium' : `border-border/50 ${isOwn ? 'bg-primary/10 font-medium' : 'hover:bg-accent/30'}`}`}
+      >
+        <td className="px-2 py-2 text-center font-mono text-base">
+          <div>{row.rank}</div>
+          {medal === 1 && <div className="mt-0.5 text-xs font-bold text-yellow-500">金奖</div>}
+          {medal === 2 && <div className="mt-0.5 text-xs font-bold text-slate-400">银奖</div>}
+          {medal === 3 && <div className="mt-0.5 text-xs font-bold text-amber-600 dark:text-amber-500">铜奖</div>}
+        </td>
+        <td className="w-40 max-w-[10rem] px-2 py-2">
+          <div className="flex items-center gap-1.5">
+            <span className="max-w-[6.5rem] truncate text-sm font-medium" title={t.user.name}>{t.user.name}</span>
+            {isOwn && <Badge className="shrink-0 px-1.5 py-0 text-xs">本队</Badge>}
+          </div>
+          {!isOwn && t.user.organization && (
+            <div className="max-w-[9rem] truncate text-xs font-normal text-muted-foreground" title={t.user.organization}>{t.user.organization}</div>
+          )}
+        </td>
+        <td className="px-1 py-2 text-center font-mono text-lg font-bold">{row.solved}</td>
+        <td className="px-1 py-2 text-center font-mono text-sm text-muted-foreground">{row.penaltyMin}</td>
+        {row.cells.map((cell, pi) => (
+          <td
+            key={pi}
+            className={`border-l border-border/30 px-1 py-2 text-center font-mono text-base leading-tight ${
+              cell.solved
+                ? cell.isFirstBlood
+                  ? 'bg-emerald-500/25 text-emerald-700 ring-1 ring-inset ring-amber-400/80 dark:text-emerald-300'
+                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : cell.tries > 0
+                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300'
+                  : 'text-muted-foreground/30'
+            }`}
+          >
+            {cell.solved ? (
+              <>
+                <div className="font-semibold">{cell.isFirstBlood && <Star className="mr-0.5 inline size-3 fill-amber-400 text-amber-400" />}+{cell.tries > 1 ? cell.tries : ''}</div>
+                <div className="mt-0.5 text-xs opacity-80">{cell.solveMinutes}m</div>
+              </>
+            ) : cell.tries > 0 ? `-${cell.tries}` : '-'}
+          </td>
+        ))}
+      </tr>
+    )
+  }
+
   let timerText = '未开始'
   if (phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)) {
     timerText = '已结束'
@@ -186,58 +241,8 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {[...boardState.rows].sort((a, b) => (a.rowIdx === ownRowIdx ? -1 : b.rowIdx === ownRowIdx ? 1 : 0)).map((row) => {
-                  const isOwn = row.rowIdx === ownRowIdx
-                  const t = mergedModel.getTeam(row.rowIdx)
-                  const medal = medalThresholds && row.rank <= medalThresholds[2]
-                    ? row.rank <= medalThresholds[0] ? 1 : row.rank <= medalThresholds[1] ? 2 : 3
-                    : 0
-                  return (
-                    <tr
-                      key={row.rowIdx}
-                      className={`border-b border-border/50 last:border-0 ${isOwn ? 'bg-primary/10 font-medium' : 'hover:bg-accent/30'}`}
-                    >
-                      <td className="px-2 py-2 text-center font-mono text-base">
-                        <div>{row.rank}</div>
-                        {medal === 1 && <div className="mt-0.5 text-xs font-bold text-yellow-500">金奖</div>}
-                        {medal === 2 && <div className="mt-0.5 text-xs font-bold text-slate-400">银奖</div>}
-                        {medal === 3 && <div className="mt-0.5 text-xs font-bold text-amber-600 dark:text-amber-500">铜奖</div>}
-                      </td>
-                      <td className="w-40 max-w-[10rem] px-2 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="max-w-[6.5rem] truncate text-sm font-medium" title={t.user.name}>{t.user.name}</span>
-                          {isOwn && <Badge className="shrink-0 px-1.5 py-0 text-xs">本队</Badge>}
-                        </div>
-                        {!isOwn && t.user.organization && (
-                          <div className="max-w-[9rem] truncate text-xs font-normal text-muted-foreground" title={t.user.organization}>{t.user.organization}</div>
-                        )}
-                      </td>
-                      <td className="px-1 py-2 text-center font-mono text-lg font-bold">{row.solved}</td>
-                      <td className="px-1 py-2 text-center font-mono text-sm text-muted-foreground">{row.penaltyMin}</td>
-                      {row.cells.map((cell, pi) => (
-                        <td
-                          key={pi}
-                          className={`border-l border-border/30 px-1 py-2 text-center font-mono text-base leading-tight ${
-                            cell.solved
-                              ? cell.isFirstBlood
-                                ? 'bg-emerald-500/25 text-emerald-700 ring-1 ring-inset ring-amber-400/80 dark:text-emerald-300'
-                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : cell.tries > 0
-                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300'
-                                : 'text-muted-foreground/30'
-                          }`}
-                        >
-                          {cell.solved ? (
-                            <>
-                              <div className="font-semibold">{cell.isFirstBlood && <Star className="mr-0.5 inline size-3 fill-amber-400 text-amber-400" />}+{cell.tries > 1 ? cell.tries : ''}</div>
-                              <div className="mt-0.5 text-xs opacity-80">{cell.solveMinutes}m</div>
-                            </>
-                          ) : cell.tries > 0 ? `-${cell.tries}` : '-'}
-                        </td>
-                      ))}
-                    </tr>
-                  )
-                })}
+                {ownRow && renderBoardRow(ownRow, 'pinned', true)}
+                {boardState.rows.map((row) => renderBoardRow(row, 'list'))}
               </tbody>
             </table>
           ) : (
