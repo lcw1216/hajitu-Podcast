@@ -5,7 +5,7 @@ import {
   FileJson, FastForward, EyeOff, Lock, Unlock, Trophy, Star,
 } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
-import { SrkModel, formatClock, type SrkData, type BoardCell, type CompiledEvent } from '@/lib/srk'
+import { SrkModel, formatClock, type SrkData, type BoardCell } from '@/lib/srk'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,15 +22,6 @@ function contrastColor(hex?: string, custom?: string): string {
   const b = parseInt(hex.slice(5, 7), 16) / 255
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
   return lum < 0.35 ? '#f4f4f5' : '#111111'
-}
-
-function verdictStyle(result: string, isFb?: boolean): { label: string; cls: string } {
-  if (isFb || result === 'FB') return { label: '首杀 AC', cls: 'bg-amber-400/20 text-amber-700 dark:text-amber-300 border-amber-400/40' }
-  if (result === 'AC') return { label: 'AC', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' }
-  if (result === 'CE') return { label: 'CE', cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30' }
-  if (result === 'TLE' || result === 'MLE') return { label: result, cls: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' }
-  if (result === 'RTE') return { label: result, cls: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30' }
-  return { label: result, cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' }
 }
 
 export function BoardPage() {
@@ -145,12 +136,6 @@ export function BoardPage() {
     for (const r of board.rows) map.set(r.rowIdx, r.rank)
     prevRanksRef.current = map
   }, [board])
-
-  const events = useMemo(() => {
-    if (!model) return []
-    const upTo = board?.isFrozen ? model.freezeStartMs : timeMs
-    return model.recentEvents(upTo, 12)
-  }, [model, timeMs, board?.isFrozen])
 
   const medalThresholds = model?.getMedalThresholds() ?? null
 
@@ -513,31 +498,6 @@ export function BoardPage() {
                 <span>罚时列为分钟数</span>
               </div>
             </Card>
-
-            <Card className="shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between py-3">
-                <CardTitle className="text-sm font-medium">
-                  实时提交流
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    {board.isFrozen ? '封榜期间暂停展示新提交动态' : `截至 ${formatClock(timeMs)}`}
-                  </span>
-                </CardTitle>
-                <Badge variant="secondary" className="font-mono text-xs">
-                  {model.problems.length} 题
-                </Badge>
-              </CardHeader>
-              <CardContent className="pt-0">
-                {events.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-muted-foreground">当前时间点还没有提交记录</div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {events.map((ev) => (
-                      <EventItem key={`${ev.rowIdx}-${ev.problemIdx}-${ev.seq}`} model={model} ev={ev} />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
           </div>
         )}
       </main>
@@ -580,25 +540,4 @@ function CellView({ cell, alias, penaltyMin }: { cell: BoardCell; alias: string;
   }
 
   return <td className={`${base} text-muted-foreground/30`}>-</td>
-}
-
-function EventItem({ model, ev }: { model: SrkModel; ev: CompiledEvent }) {
-  const prob = model.problems[ev.problemIdx]
-  const team = model.getTeam(ev.rowIdx)
-  const vs = verdictStyle(ev.result, ev.isFirstBlood)
-  return (
-    <div className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-2.5 py-1.5 text-xs">
-      <span className="font-mono text-[11px] text-muted-foreground">{formatClock(ev.ms)}</span>
-      <span
-        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/15 font-mono text-[11px] font-bold"
-        style={{ backgroundColor: prob?.style?.backgroundColor || '#a1a1aa', color: contrastColor(prob?.style?.backgroundColor, prob?.style?.textColor) }}
-      >
-        {prob?.alias}
-      </span>
-      <span className="min-w-0 flex-1 truncate font-medium text-foreground" title={`${team?.user?.name}${team?.user?.organization ? ` · ${team.user.organization}` : ''}`}>
-        {team?.user?.name}
-      </span>
-      <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${vs.cls}`}>{vs.label}</span>
-    </div>
-  )
 }

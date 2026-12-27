@@ -372,15 +372,6 @@ export class SrkModel {
     }
     return 0
   }
-
-  recentEvents(upToMs: number, limit = 12): CompiledEvent[] {
-    const t = Math.min(upToMs, this.durationMs)
-    const out: CompiledEvent[] = []
-    for (let i = this.events.length - 1; i >= 0 && out.length < limit; i--) {
-      if (this.events[i].ms <= t) out.push(this.events[i])
-    }
-    return out
-  }
 }
 
 export function formatClock(ms: number): string {
