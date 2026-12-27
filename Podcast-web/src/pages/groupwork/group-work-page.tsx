@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { AuthView } from './auth-view'
 import { LobbyView } from './lobby-view'
 import { ContestView } from './contest-view'
+import { ContestBoardView } from './contest-board-view'
 import { ProblemView } from './problem-view'
 import { ContestEditForm } from './contest-edit-form'
 
@@ -72,6 +73,14 @@ export function GroupWorkPage() {
         <div className="px-4 py-6">
           <ContestEditForm onSaved={(id) => navigate(`contest/${id}`)} onCancel={() => navigate('lobby')} />
         </div>
+      )
+    } else if (parts[0] === 'contest' && parts[1] && parts[2] === 'board') {
+      content = (
+        <ContestBoardView
+          key={parts[1]}
+          contestId={parts[1]}
+          onNavigate={navigate}
+        />
       )
     } else if (parts[0] === 'contest' && parts[1] && parts[2] === 'problem' && parts[3]) {
       const rawProb = parts[3]
