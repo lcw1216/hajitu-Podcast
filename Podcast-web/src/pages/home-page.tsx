@@ -7,8 +7,8 @@ export function HomePage() {
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader active="home" />
       <main className="mx-auto max-w-[68rem] px-4 pt-16 sm:px-6">
-        <section className="flex flex-col items-center gap-5 pt-12 pb-12 text-center sm:pt-20 sm:pb-16">
-          <h1 className="text-5xl font-bold tracking-[-0.035em] text-foreground sm:text-8xl">
+        <section className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center gap-8 text-center">
+          <h1 className="text-6xl font-bold tracking-[-0.04em] text-foreground sm:text-9xl">
             xcpc训练工具
           </h1>
 

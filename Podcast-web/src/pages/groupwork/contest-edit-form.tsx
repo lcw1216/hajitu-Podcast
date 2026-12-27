@@ -42,7 +42,7 @@ export function ContestEditForm({ contestId, onSaved, onCancel }: Props) {
   const [name, setName] = useState('')
   const [durationMin, setDurationMin] = useState('300')
   const [problemCount, setProblemCount] = useState('14')
-  const [teamName, setTeamName] = useState('本队')
+  const [teamName, setTeamName] = useState('重生之队友是算法大神')
   const [schedule, setSchedule] = useState('')
   const [isStarted, setIsStarted] = useState(false)
   const [hasPdf, setHasPdf] = useState(false)
@@ -57,7 +57,7 @@ export function ContestEditForm({ contestId, onSaved, onCancel }: Props) {
     setName(c.name)
     setDurationMin(String(c.duration_minutes ?? 300))
     setProblemCount(String(c.problem_count ?? 14))
-    setTeamName(c.team_name || '本队')
+    setTeamName(c.team_name || '重生之队友是算法大神')
     setSchedule(toLocalInputValue(c.scheduled_at))
     setIsStarted(!!c.started_at)
     setHasPdf(!!c.statement_pdf)
@@ -79,7 +79,7 @@ export function ContestEditForm({ contestId, onSaved, onCancel }: Props) {
     if (!Number.isInteger(dur) || dur < 1 || dur > 1440) { toast.error('比赛时长需为 1~1440 的整数分钟'); return null }
     const cnt = Number(problemCount)
     if (!Number.isInteger(cnt) || cnt < 1 || cnt > 26) { toast.error('题目数量需为 1~26 的整数'); return null }
-    if (!teamName.trim()) { toast.error('请填写本队队名'); return null }
+    if (!teamName.trim()) { toast.error('请填写队名'); return null }
     let scheduleIso: string | null = null
     if (schedule && !isStarted) {
       const d = new Date(schedule)
@@ -178,8 +178,8 @@ export function ContestEditForm({ contestId, onSaved, onCancel }: Props) {
             <Input id="ce-problems" type="number" min={1} max={26} value={problemCount} onChange={(e) => setProblemCount(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="ce-team">本队队名</Label>
-            <Input id="ce-team" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="本队" />
+            <Label htmlFor="ce-team">队名</Label>
+            <Input id="ce-team" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="重生之队友是算法大神" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="ce-schedule">预约开赛时间</Label>

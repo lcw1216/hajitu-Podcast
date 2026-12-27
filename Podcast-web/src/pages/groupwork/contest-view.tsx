@@ -196,7 +196,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
         .map((r) => ({ result: r.status, time: [Math.max(0, parseMs(r.created_at) - startMs), 'ms'] as [number, string] })),
     }))
     const ownTeam = {
-      user: { name: contest?.team_name || '本队', organization: '', official: true },
+      user: { name: contest?.team_name || '重生之队友是算法大神', organization: '', official: true },
       score: { value: 0, time: [0, 's'] as [number, string] },
       statuses: ownStatuses,
     }

@@ -1192,9 +1192,9 @@ function parseContestBasicFields(body, contest) {
   if (!Number.isFinite(countRaw) || !Number.isInteger(countRaw) || countRaw < 1 || countRaw > 26) {
     return { ok: false, error: '题目数量需为 1~26 的整数' };
   }
-  const teamRaw = body.team_name !== undefined ? String(body.team_name).trim() : (contest ? String(contest.team_name || '').trim() : '本队');
+  const teamRaw = body.team_name !== undefined ? String(body.team_name).trim() : (contest ? String(contest.team_name || '').trim() : '重生之队友是算法大神');
   if (!teamRaw || teamRaw.length > 60) {
-    return { ok: false, error: '本队队名需为 1~60 个字符' };
+    return { ok: false, error: '队名需为 1~60 个字符' };
   }
   return { ok: true, duration_minutes: durationRaw, problem_count: countRaw, team_name: teamRaw };
 }
