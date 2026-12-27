@@ -5,7 +5,7 @@ import { api, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 
 interface Props {
-  active: 'home' | 'problems' | 'acm' | 'board'
+  active: 'home' | 'problems' | 'acm'
   user?: User | null
 }
 
@@ -73,16 +73,6 @@ export function SiteHeader({ active, user }: Props) {
               }`}
             >
               ACM-GroupWork
-            </a>
-            <a
-              href="board.html"
-              className={`inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors sm:text-[13px] ${
-                active === 'board'
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-              }`}
-            >
-              排行榜回放
             </a>
             {isAdmin && (
               <a

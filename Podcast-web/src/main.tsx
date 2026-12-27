@@ -6,7 +6,6 @@ import { HomePage } from '@/pages/home-page'
 import { ProblemSetPage } from '@/pages/problem-set-page'
 import { GroupWorkPage } from '@/pages/groupwork/group-work-page'
 import { AdminPage } from '@/pages/admin-page'
-import { BoardPage } from '@/pages/board-page'
 import './index.css'
 
 function CurrentPage() {
@@ -14,7 +13,6 @@ function CurrentPage() {
   if (file === 'probelm-set.html') return <ProblemSetPage />
   if (file === 'acm-groupwork.html') return <GroupWorkPage />
   if (file === 'admin.html') return <AdminPage />
-  if (file === 'board.html') return <BoardPage />
   return <HomePage />
 }
 
