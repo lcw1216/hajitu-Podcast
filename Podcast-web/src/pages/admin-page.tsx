@@ -217,7 +217,6 @@ function AdminLogin({ onSuccess }: { onSuccess: (user: User) => void }) {
             <ShieldCheck className="size-5" />
             <CardTitle className="text-base">管理员后台登录</CardTitle>
           </div>
-          <p className="text-xs text-muted-foreground">仅限管理员账号登录，与前台用户登录态相互独立。</p>
         </CardHeader>
         <CardContent>
           <form
@@ -708,9 +707,7 @@ function AdminDashboard({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>重置密码</DialogTitle>
-            <DialogDescription>
-              为用户 <span className="font-medium text-foreground">{pwdTarget?.username}</span> 设置新密码，至少 3 个字符。
-            </DialogDescription>
+            <DialogDescription className="sr-only">重置用户密码</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => { e.preventDefault(); resetPassword() }}

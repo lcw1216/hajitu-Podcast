@@ -416,9 +416,6 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
                 </Select>
               </div>
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              WA / TLE / RE / PE 每次计 20 分钟罚时；CE 不计罚；首次 AC 之前的记录才计入罚时。
-            </p>
             <DialogFooter>
               <Button variant="outline" onClick={() => setAddOpen(false)}>取消</Button>
               <Button onClick={addRecord}>添加</Button>

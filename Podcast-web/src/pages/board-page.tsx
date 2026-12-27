@@ -28,7 +28,6 @@ export function BoardPage() {
   const [model, setModel] = useState<SrkModel | null>(null)
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [fileLabel, setFileLabel] = useState(DEFAULT_FILE + '（内置样例）')
   const [isCustom, setIsCustom] = useState(false)
 
   const [timeMs, setTimeMs] = useState(0)
@@ -57,13 +56,12 @@ export function BoardPage() {
     setTimeMs(clamped)
   }, [model])
 
-  const loadModelData = useCallback((raw: unknown, label: string, custom: boolean) => {
+  const loadModelData = useCallback((raw: unknown, custom: boolean) => {
     const m = new SrkModel(raw as SrkData)
     posRef.current = 0
     prevRanksRef.current = null
     setModel(m)
     setTimeMs(0)
-    setFileLabel(label)
     setIsCustom(custom)
     setLoadError('')
     return m
@@ -73,7 +71,7 @@ export function BoardPage() {
     try {
       const text = await file.text()
       const parsed = JSON.parse(text)
-      loadModelData(parsed, file.name, true)
+      loadModelData(parsed, true)
       setPlaying(true)
       toast.success(`已加载 ${file.name}，开始回放`)
     } catch (e: any) {
@@ -90,7 +88,7 @@ export function BoardPage() {
       })
       .then((data) => {
         if (cancelled) return
-        loadModelData(data, DEFAULT_FILE + '（内置样例）', false)
+        loadModelData(data, false)
         setPlaying(true)
         setLoading(false)
       })
@@ -184,7 +182,6 @@ export function BoardPage() {
           <div className="rounded-xl border-2 border-dashed border-primary px-12 py-10 text-center">
             <FileJson className="mx-auto mb-3 size-12 text-primary" />
             <div className="text-lg font-semibold">松开鼠标加载 .srk.json 文件</div>
-            <div className="mt-1 text-sm text-muted-foreground">将从比赛 0:00:00 自动开始实时回放</div>
           </div>
         </div>
       )}
@@ -226,13 +223,6 @@ export function BoardPage() {
                     <CardTitle className="text-lg font-semibold sm:text-xl">{model.getTitle()}</CardTitle>
                     <Badge variant="outline" className={phaseBadge.cls}>{phaseBadge.text}</Badge>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span>文件：{fileLabel}</span>
-                    <span>队伍：{board.rows.length} / {model.data.rows.length}</span>
-                    <span>题目：{model.problems.length}</span>
-                    <span>封榜时长：{Math.round(model.frozenDurationMs / 60000)} 分钟</span>
-                    <span>规则：ICPC（罚时 {model.getPenaltyMinutesTotal()} 分钟）</span>
-                  </div>
                 </div>
 
                 <input
@@ -255,7 +245,7 @@ export function BoardPage() {
                         fetch(DEFAULT_FILE)
                           .then((r) => r.json())
                           .then((d) => {
-                            loadModelData(d, DEFAULT_FILE + '（内置样例）', false)
+                            loadModelData(d, false)
                             setPlaying(true)
                           })
                       }}
@@ -400,7 +390,6 @@ export function BoardPage() {
                       奖牌分段标记（金 ≤{medalThresholds[0]} / 银 ≤{medalThresholds[1]} / 铜 ≤{medalThresholds[2]}）
                     </label>
                   )}
-                  <span className="text-muted-foreground/70">可直接把本地 .srk.json 拖到页面任意位置加载</span>
                 </div>
               </CardContent>
             </Card>
@@ -487,15 +476,6 @@ export function BoardPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span><span className="text-emerald-300">+</span> 通过（下方数字为赛时分钟）</span>
-                  <span><Star className="mr-0.5 inline size-3 text-amber-300" />金框为 首杀（First Blood）</span>
-                  <span><span className="text-rose-300">-n</span> 已提交 n 次未通过</span>
-                  <span><span className="text-sky-300">蓝字 ?</span> 封榜期隐藏提交</span>
-                </div>
-                <span>罚时列为分钟数</span>
               </div>
             </Card>
           </div>

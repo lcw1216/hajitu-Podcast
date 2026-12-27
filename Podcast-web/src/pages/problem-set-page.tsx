@@ -236,12 +236,9 @@ export function ProblemSetPage() {
 
           {currentCat && (
             <>
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="mb-6 text-2xl font-semibold tracking-tight sm:text-3xl">
                 {currentCat.category.name} · {currentCat.sub.name}
               </h1>
-              <p className="mt-1.5 mb-6 text-sm text-muted-foreground">
-                共 {filtered.length} 题（难度上限 {parseInt(maxRating) || '不限'}）· 难度按 CF Rating 分级
-              </p>
 
               <Card className="gap-0 py-0 shadow-sm">
                 <CardHeader
@@ -315,10 +312,6 @@ export function ProblemSetPage() {
                   </CardContent>
                 )}
               </Card>
-
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                已完成 {filtered.filter((p) => doneMap[problemId(p)]).length}/{filtered.length} 题 · 点击题目名打开原题，点击行其他区域标记完成
-              </p>
             </>
           )}
         </main>

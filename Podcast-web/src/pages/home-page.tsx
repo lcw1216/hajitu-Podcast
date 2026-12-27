@@ -19,28 +19,7 @@ export function HomePage() {
                 <ArrowRight className="size-4" />
               </a>
             </Button>
-            <Button asChild variant="secondary" size="lg" className="rounded-full px-6">
-              <a href="probelm-set.html">浏览题目集</a>
-            </Button>
-            <Button asChild variant="secondary" size="lg" className="rounded-full px-6">
-              <a href="board.html">排行榜回放</a>
-            </Button>
           </div>
-        </section>
-
-        <section className="mx-auto mt-2 mb-16 grid max-w-[60rem] grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 sm:gap-x-8">
-          <a href="acm-groupwork.html" className="block border-t border-border pt-4 transition-colors hover:border-foreground">
-            <h2 className="text-[15px] font-semibold tracking-tight">组队 VP</h2>
-          </a>
-          <a href="acm-groupwork.html" className="block border-t border-border pt-4 transition-colors hover:border-foreground">
-            <h2 className="text-[15px] font-semibold tracking-tight">代码与版本</h2>
-          </a>
-          <a href="probelm-set.html" className="block border-t border-border pt-4 transition-colors hover:border-foreground">
-            <h2 className="text-[15px] font-semibold tracking-tight">题目集</h2>
-          </a>
-          <a href="board.html" className="block border-t border-border pt-4 transition-colors hover:border-foreground">
-            <h2 className="text-[15px] font-semibold tracking-tight">排行榜回放</h2>
-          </a>
         </section>
       </main>
     </div>
