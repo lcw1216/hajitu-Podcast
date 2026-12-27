@@ -186,7 +186,7 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {boardState.rows.map((row) => {
+                {[...boardState.rows].sort((a, b) => (a.rowIdx === ownRowIdx ? -1 : b.rowIdx === ownRowIdx ? 1 : 0)).map((row) => {
                   const isOwn = row.rowIdx === ownRowIdx
                   const t = mergedModel.getTeam(row.rowIdx)
                   const medal = medalThresholds && row.rank <= medalThresholds[2]
