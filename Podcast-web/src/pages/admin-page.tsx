@@ -486,10 +486,10 @@ function AdminDashboard({
 
         <TabsContent value="overview" className="space-y-5">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard icon={<Users className="size-4" />} label="注册用户" value={overview?.stats.users} sub={`管理员可在用户管理中设置`} />
-            <StatCard icon={<Trophy className="size-4" />} label="比赛总数" value={overview?.stats.contests} sub={`进行中 ${overview?.stats.runningContests ?? 0} 场`} />
-            <StatCard icon={<Code2 className="size-4" />} label="代码提交" value={overview?.stats.submissions} sub={`历史版本 ${overview?.stats.versions ?? 0} 个`} />
-            <StatCard icon={<Activity className="size-4" />} label="判题记录" value={overview?.stats.records} sub="ACM 罚时统计记录" />
+            <StatCard icon={<Users className="size-4" />} label="注册用户" value={overview?.stats.users} />
+            <StatCard icon={<Trophy className="size-4" />} label="比赛总数" value={overview?.stats.contests} />
+            <StatCard icon={<Code2 className="size-4" />} label="代码提交" value={overview?.stats.submissions} />
+            <StatCard icon={<Activity className="size-4" />} label="判题记录" value={overview?.stats.records} />
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
@@ -826,8 +826,8 @@ function AdminDashboard({
 }
 
 function StatCard({
-  icon, label, value, sub,
-}: { icon: React.ReactNode; label: string; value?: number; sub?: string }) {
+  icon, label, value,
+}: { icon: React.ReactNode; label: string; value?: number }) {
   return (
     <Card className="shadow-sm">
       <CardContent className="p-5">
@@ -835,7 +835,6 @@ function StatCard({
           {icon} {label}
         </div>
         <div className="mt-2 font-mono text-3xl font-semibold">{value ?? '-'}</div>
-        {sub && <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div>}
       </CardContent>
     </Card>
   )
