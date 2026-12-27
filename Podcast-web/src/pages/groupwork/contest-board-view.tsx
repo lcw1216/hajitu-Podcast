@@ -7,7 +7,7 @@ import {
 import { SrkModel, type SrkData } from '@/lib/srk'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 
 const POLL_INTERVAL = 10000
 
@@ -15,12 +15,6 @@ function parseMs(sqlStr: string): number {
   const s = String(sqlStr || '')
   const d = new Date(/Z$|[+-]\d{2}:\d{2}$/.test(s) ? s : s.replace(' ', 'T') + 'Z')
   return isNaN(d.getTime()) ? 0 : d.getTime()
-}
-
-function contrastText(hex?: string): string {
-  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return '#111111'
-  const lum = 0.2126 * parseInt(hex.slice(1, 3), 16) / 255 + 0.7152 * parseInt(hex.slice(3, 5), 16) / 255 + 0.0722 * parseInt(hex.slice(5, 7), 16) / 255
-  return lum < 0.35 ? '#f4f4f5' : '#111111'
 }
 
 interface Props {
@@ -140,6 +134,15 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
     return mergedModel.computeAt(elapsedMs, { freezeEnabled: false, officialOnly: false })
   }, [mergedModel, elapsedMs, started])
 
+  const ended = phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)
+  const medalThresholds = useMemo(() => {
+    if (!ended || !mergedModel || !boardState) return null
+    const fromFile = mergedModel.getMedalThresholds()
+    if (fromFile) return fromFile
+    const n = boardState.rows.length
+    return [Math.ceil(n * 0.1), Math.ceil(n * 0.3), Math.ceil(n * 0.6)]
+  }, [ended, mergedModel, boardState])
+
   let timerText = '未开始'
   if (phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)) {
     timerText = '已结束'
@@ -162,27 +165,22 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
       <h1 className="mb-5 text-2xl font-semibold tracking-tight">{contest?.name || ''} · 排行榜</h1>
 
       <Card className="overflow-hidden py-0 shadow-sm">
-        <CardHeader className="py-3">
-          <CardTitle className="text-sm font-medium">排行榜</CardTitle>
-        </CardHeader>
-        <div className="max-h-[75vh] overflow-auto">
+        <div className="max-h-[78vh] overflow-auto">
           {boardState && mergedModel ? (
-            <table className="w-full border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-card">
-                <tr className="border-b border-border">
-                  <th className="px-2 py-2 text-center font-medium text-muted-foreground">排名</th>
-                  <th className="min-w-[10rem] px-2 py-2 text-left font-medium text-muted-foreground">队伍</th>
-                  <th className="w-12 px-1 py-2 text-center font-medium text-muted-foreground">题数</th>
-                  <th className="w-14 px-1 py-2 text-center font-medium text-muted-foreground">罚时</th>
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 z-10">
+                <tr className="border-b border-border bg-card">
+                  <th className="w-16 bg-card px-2 py-2.5 text-center text-xs font-medium text-muted-foreground">排名</th>
+                  <th className="w-36 bg-card px-2 py-2.5 text-left text-xs font-medium text-muted-foreground">队伍</th>
+                  <th className="w-12 bg-card px-1 py-2.5 text-center text-xs font-medium text-muted-foreground">题数</th>
+                  <th className="w-14 bg-card px-1 py-2.5 text-center text-xs font-medium text-muted-foreground">罚时</th>
                   {mergedModel.problems.map((p, i) => (
-                    <th key={i} className="min-w-[3.2rem] px-0.5 py-1.5 text-center font-normal">
-                      <span
-                        className="mx-auto inline-flex h-5 w-5 items-center justify-center rounded border border-white/15 font-mono text-[11px] font-bold"
-                        style={{ backgroundColor: p.style?.backgroundColor || '#a1a1aa', color: contrastText(p.style?.backgroundColor) }}
-                        title={p.title || p.alias}
-                      >
-                        {p.alias}
-                      </span>
+                    <th
+                      key={i}
+                      className="min-w-[3.5rem] bg-white px-1 py-2.5 text-center font-mono text-xl font-bold uppercase text-zinc-900"
+                      title={p.title || p.alias}
+                    >
+                      {p.alias.toUpperCase()}
                     </th>
                   ))}
                 </tr>
@@ -191,27 +189,35 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
                 {boardState.rows.map((row) => {
                   const isOwn = row.rowIdx === ownRowIdx
                   const t = mergedModel.getTeam(row.rowIdx)
+                  const medal = medalThresholds && row.rank <= medalThresholds[2]
+                    ? row.rank <= medalThresholds[0] ? 1 : row.rank <= medalThresholds[1] ? 2 : 3
+                    : 0
                   return (
                     <tr
                       key={row.rowIdx}
                       className={`border-b border-border/50 last:border-0 ${isOwn ? 'bg-primary/10 font-medium' : 'hover:bg-accent/30'}`}
                     >
-                      <td className="px-2 py-1 text-center font-mono">{row.rank}</td>
-                      <td className="px-2 py-1">
+                      <td className="px-2 py-1.5 text-center font-mono">
+                        <div>{row.rank}</div>
+                        {medal === 1 && <div className="mt-0.5 text-xs font-bold text-yellow-500">金奖</div>}
+                        {medal === 2 && <div className="mt-0.5 text-xs font-bold text-slate-400">银奖</div>}
+                        {medal === 3 && <div className="mt-0.5 text-xs font-bold text-amber-600 dark:text-amber-500">铜奖</div>}
+                      </td>
+                      <td className="w-36 max-w-[9rem] px-2 py-1.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="max-w-[12rem] truncate" title={t.user.name}>{t.user.name}</span>
-                          {isOwn && <Badge className="px-1.5 py-0 text-[10px]">本队</Badge>}
+                          <span className="max-w-[6rem] truncate" title={t.user.name}>{t.user.name}</span>
+                          {isOwn && <Badge className="shrink-0 px-1.5 py-0 text-[10px]">本队</Badge>}
                         </div>
                         {!isOwn && t.user.organization && (
-                          <div className="max-w-[12rem] truncate text-[10px] font-normal text-muted-foreground">{t.user.organization}</div>
+                          <div className="max-w-[8rem] truncate text-[10px] font-normal text-muted-foreground" title={t.user.organization}>{t.user.organization}</div>
                         )}
                       </td>
-                      <td className="px-1 py-1 text-center font-mono font-bold">{row.solved}</td>
-                      <td className="px-1 py-1 text-center font-mono text-muted-foreground">{row.penaltyMin}</td>
+                      <td className="px-1 py-1.5 text-center font-mono font-bold">{row.solved}</td>
+                      <td className="px-1 py-1.5 text-center font-mono text-xs text-muted-foreground">{row.penaltyMin}</td>
                       {row.cells.map((cell, pi) => (
                         <td
                           key={pi}
-                          className={`border-l border-border/30 px-0.5 py-1 text-center font-mono leading-tight ${
+                          className={`border-l border-border/30 px-0.5 py-1.5 text-center font-mono text-xs leading-tight ${
                             cell.solved
                               ? cell.isFirstBlood
                                 ? 'bg-emerald-500/25 text-emerald-700 ring-1 ring-inset ring-amber-400/80 dark:text-emerald-300'
