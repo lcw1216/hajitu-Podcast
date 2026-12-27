@@ -13,6 +13,7 @@ export interface Contest {
   created_at: string
   is_finished?: number
   started_at?: string | null
+  scheduled_at?: string | null
 }
 
 export interface Submission {

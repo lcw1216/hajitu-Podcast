@@ -246,6 +246,12 @@ if (!contestColumns.some(col => col.name === 'started_at')) {
   db.exec('ALTER TABLE contests ADD COLUMN started_at DATETIME');
 }
 
+// 预约开赛时间
+const contestScheduleCols = db.prepare('PRAGMA table_info(contests)').all();
+if (!contestScheduleCols.some(col => col.name === 'scheduled_at')) {
+  db.exec('ALTER TABLE contests ADD COLUMN scheduled_at DATETIME');
+}
+
 // 管理员标记
 const userColumns = db.prepare('PRAGMA table_info(users)').all();
 if (!userColumns.some(col => col.name === 'is_admin')) {
@@ -412,7 +418,7 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/contests', (req, res) => {
   const contests = db.prepare(`
-    SELECT c.id, c.name, c.creator_id, c.created_at, c.is_finished, u.username as creator_name
+    SELECT c.id, c.name, c.creator_id, c.created_at, c.started_at, c.scheduled_at, c.is_finished, u.username as creator_name
     FROM contests c JOIN users u ON c.creator_id = u.id
     ORDER BY c.created_at DESC
   `).all();
@@ -907,17 +913,108 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
   res.json({ success: true, deletedContests });
 });
 
+const ADMIN_CONTEST_SELECT = `
+  SELECT c.id, c.name, c.creator_id, u.username AS creator_name,
+    c.created_at, c.started_at, c.scheduled_at, c.is_finished,
+    (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = c.id) AS submission_count,
+    (SELECT COUNT(*) FROM contest_records r WHERE r.contest_id = c.id) AS record_count
+  FROM contests c
+  LEFT JOIN users u ON u.id = c.creator_id
+`;
+
+function getAdminContestRow(id) {
+  return db.prepare(ADMIN_CONTEST_SELECT + ' WHERE c.id = ?').get(id);
+}
+
+// 解析前端传来的预约时间（支持 ISO 带时区或 UTC 时间串），统一存为 UTC 'YYYY-MM-DD HH:MM:SS'
+function parseScheduledInput(value) {
+  if (value === undefined || value === null || value === '') {
+    return { ok: true, sql: null };
+  }
+  const d = parseUtcTime(String(value).trim());
+  if (!d || isNaN(d.getTime())) {
+    return { ok: false, error: '预约时间格式无效' };
+  }
+  return { ok: true, sql: d.toISOString().slice(0, 19).replace('T', ' ') };
+}
+
+function scheduleTooEarly(sql) {
+  return sql !== null && new Date(sql + 'Z').getTime() < Date.now() - 30000;
+}
+
 app.get('/api/admin/contests', requireAdmin, (req, res) => {
-  const contests = db.prepare(`
-    SELECT c.id, c.name, c.creator_id, u.username AS creator_name,
-      c.created_at, c.started_at, c.is_finished,
-      (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = c.id) AS submission_count,
-      (SELECT COUNT(*) FROM contest_records r WHERE r.contest_id = c.id) AS record_count
-    FROM contests c
-    LEFT JOIN users u ON u.id = c.creator_id
-    ORDER BY c.id DESC
-  `).all();
+  const contests = db.prepare(ADMIN_CONTEST_SELECT + ' ORDER BY c.id DESC').all();
   res.json({ contests });
+});
+
+app.post('/api/admin/contests', requireAdmin, (req, res) => {
+  const name = String((req.body || {}).name || '').trim();
+  if (!name) {
+    return res.status(400).json({ error: '比赛名称不能为空' });
+  }
+  if (name.length > 100) {
+    return res.status(400).json({ error: '比赛名称最多 100 个字符' });
+  }
+  const sched = parseScheduledInput((req.body || {}).scheduled_at);
+  if (!sched.ok) {
+    return res.status(400).json({ error: sched.error });
+  }
+  if (scheduleTooEarly(sched.sql)) {
+    return res.status(400).json({ error: '预约开始时间需晚于当前时间' });
+  }
+  const result = db.prepare('INSERT INTO contests (name, creator_id, scheduled_at) VALUES (?, ?, ?)').run(name, req.adminUser.id, sched.sql);
+  res.json({ success: true, contest: getAdminContestRow(result.lastInsertRowid) });
+});
+
+app.put('/api/admin/contests/:id', requireAdmin, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id, name, started_at, scheduled_at FROM contests WHERE id = ?').get(id);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+
+  const body = req.body || {};
+  const nextName = body.name !== undefined ? String(body.name).trim() : contest.name;
+  if (!nextName) {
+    return res.status(400).json({ error: '比赛名称不能为空' });
+  }
+  if (nextName.length > 100) {
+    return res.status(400).json({ error: '比赛名称最多 100 个字符' });
+  }
+
+  let nextSchedule = contest.scheduled_at;
+  if (Object.prototype.hasOwnProperty.call(body, 'scheduled_at')) {
+    const sched = parseScheduledInput(body.scheduled_at);
+    if (!sched.ok) {
+      return res.status(400).json({ error: sched.error });
+    }
+    const changed = (sched.sql || null) !== (contest.scheduled_at || null);
+    if (changed) {
+      if (contest.started_at) {
+        return res.status(400).json({ error: '比赛已经开始，不能再设置预约时间' });
+      }
+      if (scheduleTooEarly(sched.sql)) {
+        return res.status(400).json({ error: '预约开始时间需晚于当前时间' });
+      }
+    }
+    nextSchedule = sched.sql;
+  }
+
+  db.prepare('UPDATE contests SET name = ?, scheduled_at = ? WHERE id = ?').run(nextName, nextSchedule, id);
+  res.json({ success: true, contest: getAdminContestRow(id) });
+});
+
+app.post('/api/admin/contests/:id/start', requireAdmin, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id, started_at FROM contests WHERE id = ?').get(id);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  if (contest.started_at) {
+    return res.status(400).json({ error: '比赛已经开始' });
+  }
+  db.prepare('UPDATE contests SET started_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
+  res.json({ success: true, contest: getAdminContestRow(id) });
 });
 
 app.delete('/api/admin/contests/:id', requireAdmin, (req, res) => {
@@ -930,6 +1027,29 @@ app.delete('/api/admin/contests/:id', requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
+
+// ===== 定时预约自动开赛（每 3 秒检查到点且未开赛的比赛） =====
+const findDueScheduledStmt = db.prepare(
+  'SELECT id FROM contests WHERE started_at IS NULL AND scheduled_at IS NOT NULL AND scheduled_at <= ?'
+);
+const markScheduledStartedStmt = db.prepare(
+  'UPDATE contests SET started_at = scheduled_at WHERE id = ? AND started_at IS NULL'
+);
+
+function runScheduledStarts() {
+  try {
+    const nowSql = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const due = findDueScheduledStmt.all(nowSql);
+    for (const row of due) {
+      markScheduledStartedStmt.run(row.id);
+    }
+  } catch (err) {
+    console.error('预约开赛调度检查失败：', err);
+  }
+}
+
+runScheduledStarts();
+setInterval(runScheduledStarts, 3000).unref();
 
 app.listen(PORT, () => {
   console.log(`ACM GroupWork server running at http://localhost:${PORT}`);

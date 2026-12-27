@@ -14,6 +14,7 @@
 - `Podcast/server.js`：Express + `better-sqlite3`（WAL 模式，开启外键约束）后端，监听 `PORT`（线上 3000）。数据库表结构迁移需幂等（先 `PRAGMA table_info` 检查再加列）。
 - 管理员功能：`users.is_admin` 标识管理员；`/api/admin/*` 统一由 `requireAdmin` 校验；前端 `admin.html` 为独立后台，管理员在前台登录后导航栏显示“管理后台”入口并可免二次登录进入。
 - 权限规则：只有管理员可以创建和删除比赛（`POST /api/contests`、`DELETE /api/contests/:id` 以及后台对应接口，前台大厅对非管理员隐藏按钮）；重置密码时管理员只能改自己的密码或普通用户的密码，不能重置其他管理员的密码（管理员目标非本人返回 403）。
+- 比赛预约与信息修改：后台比赛管理走 `/api/admin/contests`（`POST` 新建并预约、`PUT` 修改名称与 `scheduled_at`、`POST /:id/start` 立即开始）。`contests.scheduled_at` 存 UTC `'YYYY-MM-DD HH:MM:SS'`，后端每 3 秒检查到点且 `started_at IS NULL` 的比赛并自动把 `started_at` 设为 `scheduled_at`。
 
 ## 线上部署拓扑（阿里云 47.103.145.220）
 - SSH 连接：`ssh -i hajitu.pem -o BatchMode=yes -o StrictHostKeyChecking=no root@47.103.145.220`（或用 `ssh.md` 中的 `SSH_ASKPASS` 方式）。

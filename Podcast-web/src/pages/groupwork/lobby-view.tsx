@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Plus, Trash2, LogOut, ChevronDown, Folder, FolderOpen } from 'lucide-react'
-import { api, timeAgo, type Contest, type User } from '@/lib/api'
+import { api, timeAgo, formatRecordTime, type Contest, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -170,6 +170,9 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
                       <div className="truncate text-[15px] font-medium text-foreground">{c.name}</div>
                       <div className="mt-0.5 text-xs text-muted-foreground">
                         创建者：{c.creator_name || '未知'} · {timeAgo(c.created_at)}
+                        {c.scheduled_at && !c.started_at && (
+                          <span className="ml-2 text-sky-600 dark:text-sky-300">预约 {formatRecordTime(c.scheduled_at)} 开赛</span>
+                        )}
                       </div>
                     </div>
                     {isAdmin && (
