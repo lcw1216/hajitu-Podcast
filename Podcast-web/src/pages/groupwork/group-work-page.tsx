@@ -7,6 +7,7 @@ import { AuthView } from './auth-view'
 import { LobbyView } from './lobby-view'
 import { ContestView } from './contest-view'
 import { ProblemView } from './problem-view'
+import { ContestEditForm } from './contest-edit-form'
 
 function readHash(): string {
   return window.location.hash.replace(/^#/, '')
@@ -66,7 +67,13 @@ export function GroupWorkPage() {
     )
   } else {
     const parts = hash.split('/')
-    if (parts[0] === 'contest' && parts[1] && parts[2] === 'problem' && parts[3]) {
+    if (hash === 'contest-new' && currentUser.is_admin) {
+      content = (
+        <div className="px-4 py-6">
+          <ContestEditForm onSaved={(id) => navigate(`contest/${id}`)} onCancel={() => navigate('lobby')} />
+        </div>
+      )
+    } else if (parts[0] === 'contest' && parts[1] && parts[2] === 'problem' && parts[3]) {
       const rawProb = parts[3]
       const qIdx = rawProb.indexOf('?')
       const probLetter = qIdx >= 0 ? rawProb.slice(0, qIdx) : rawProb

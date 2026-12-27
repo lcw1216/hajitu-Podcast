@@ -3,9 +3,10 @@ import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import {
   ShieldCheck, ShieldAlert, Users, Trophy, Code2, Activity,
-  Trash2, KeyRound, LogOut, RefreshCw, Monitor, Search, Moon, Sun, Box, Plus, Pencil, Play,
+  Trash2, KeyRound, LogOut, RefreshCw, Monitor, Search, Moon, Sun, Box, Plus, Pencil,
 } from 'lucide-react'
 import { api, type User } from '@/lib/api'
+import { ContestEditForm } from './groupwork/contest-edit-form'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -41,6 +42,8 @@ interface AdminContest {
   is_finished: number
   submission_count: number
   record_count: number
+  duration_minutes?: number
+  problem_count?: number
 }
 
 interface AdminOverview {
@@ -90,13 +93,6 @@ function contestPhase(c: AdminContest): { label: string; variant: 'secondary' | 
   if (!start) return { label: '已开赛', variant: 'secondary' }
   const ended = Date.now() >= start.getTime() + 300 * 60000
   return ended ? { label: '已结束', variant: 'outline' } : { label: '进行中', variant: 'secondary' }
-}
-
-function toLocalInputValue(sqlStr?: string | null): string {
-  const d = parseUtc(sqlStr)
-  if (!d || isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export function AdminPage() {
@@ -276,12 +272,7 @@ function AdminDashboard({
   const [newPassword, setNewPassword] = useState('')
   const [deleteUserTarget, setDeleteUserTarget] = useState<AdminUser | null>(null)
   const [deleteContestTarget, setDeleteContestTarget] = useState<AdminContest | null>(null)
-  const [contestFormOpen, setContestFormOpen] = useState(false)
-  const [contestFormMode, setContestFormMode] = useState<'create' | 'edit'>('create')
-  const [editingContestId, setEditingContestId] = useState<number | null>(null)
-  const [formName, setFormName] = useState('')
-  const [formSchedule, setFormSchedule] = useState('')
-  const [formIsStarted, setFormIsStarted] = useState(false)
+  const [editContestTarget, setEditContestTarget] = useState<number | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
 
   const loadAll = useCallback(async () => {
@@ -369,72 +360,11 @@ function AdminDashboard({
   }
 
   function openCreateContest() {
-    setContestFormMode('create')
-    setEditingContestId(null)
-    setFormName('')
-    setFormSchedule('')
-    setFormIsStarted(false)
-    setContestFormOpen(true)
+    setEditContestTarget(null)
   }
 
   function openEditContest(c: AdminContest) {
-    setContestFormMode('edit')
-    setEditingContestId(c.id)
-    setFormName(c.name)
-    setFormSchedule(toLocalInputValue(c.scheduled_at))
-    setFormIsStarted(!!c.started_at)
-    setContestFormOpen(true)
-  }
-
-  async function submitContestForm() {
-    const name = formName.trim()
-    if (!name) {
-      toast.error('比赛名称不能为空')
-      return
-    }
-    let scheduleIso: string | null = null
-    if (formSchedule) {
-      const d = new Date(formSchedule)
-      if (isNaN(d.getTime())) {
-        toast.error('预约时间无效')
-        return
-      }
-      scheduleIso = d.toISOString()
-    }
-
-    setBusy(true)
-    try {
-      if (contestFormMode === 'create') {
-        await api('/api/admin/contests', { method: 'POST', body: { name, scheduled_at: scheduleIso } })
-        toast.success(scheduleIso ? '比赛已创建并设置预约开赛' : '比赛已创建')
-      } else if (editingContestId !== null) {
-        const body: Record<string, unknown> = { name }
-        if (!formIsStarted) body.scheduled_at = scheduleIso
-        await api(`/api/admin/contests/${editingContestId}`, { method: 'PUT', body })
-        toast.success('比赛信息已保存')
-      }
-      setContestFormOpen(false)
-      loadAll()
-    } catch (e: any) {
-      toast.error('保存失败：' + e.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function startEditContestNow() {
-    if (editingContestId === null) return
-    setBusy(true)
-    try {
-      await api(`/api/admin/contests/${editingContestId}/start`, { method: 'POST' })
-      toast.success('比赛已立即开始')
-      setContestFormOpen(false)
-      loadAll()
-    } catch (e: any) {
-      toast.error('开始失败：' + e.message)
-    } finally {
-      setBusy(false)
-    }
+    setEditContestTarget(c.id)
   }
 
   async function releaseMachine() {
@@ -455,6 +385,18 @@ function AdminDashboard({
     if (!q) return true
     return c.name.toLowerCase().includes(q) || (c.creator_name || '').toLowerCase().includes(q)
   })
+
+  if (editContestTarget !== undefined) {
+    return (
+      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+        <ContestEditForm
+          contestId={editContestTarget}
+          onSaved={() => { setEditContestTarget(undefined); loadAll() }}
+          onCancel={() => { setEditContestTarget(undefined); loadAll() }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
@@ -645,16 +587,17 @@ function AdminDashboard({
                       <th className="px-4 py-3 font-medium">创建者</th>
                       <th className="px-4 py-3 font-medium">状态</th>
                       <th className="px-4 py-3 font-medium">代码 / 记录</th>
+                      <th className="px-4 py-3 font-medium">题数 / 时长</th>
                       <th className="px-4 py-3 font-medium">创建时间</th>
                       <th className="px-4 py-3 text-right font-medium">操作</th>
                     </tr>
                   </thead>
                   <tbody>
                     {contests === null && (
-                      <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">加载中...</td></tr>
+                      <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">加载中...</td></tr>
                     )}
                     {contests !== null && filteredContests.length === 0 && (
-                      <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">没有匹配的比赛</td></tr>
+                      <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">没有匹配的比赛</td></tr>
                     )}
                     {filteredContests.map((c) => {
                       const phase = contestPhase(c)
@@ -680,6 +623,9 @@ function AdminDashboard({
                           </td>
                           <td className="px-4 py-3 text-xs text-muted-foreground">
                             {c.submission_count} / {c.record_count}
+                          </td>
+                          <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground">
+                            {c.problem_count ?? 14} 题 / {c.duration_minutes ?? 300}分
                           </td>
                           <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(c.created_at)}</td>
                           <td className="px-4 py-3 text-right">
@@ -749,60 +695,6 @@ function AdminDashboard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <Dialog open={contestFormOpen} onOpenChange={(open) => { if (!open) setContestFormOpen(false) }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{contestFormMode === 'create' ? '新建 / 预约比赛' : '编辑比赛信息'}</DialogTitle>
-            <DialogDescription className="sr-only">比赛信息表单</DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => { e.preventDefault(); submitContestForm() }}
-            className="space-y-4"
-          >
-            <div className="space-y-2">
-              <Label htmlFor="contest-form-name">比赛名称</Label>
-              <Input
-                id="contest-form-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="例如：沈阳26cc"
-                autoFocus
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="contest-form-schedule">预约开赛时间</Label>
-                {!formIsStarted && formSchedule && (
-                  <Button type="button" variant="ghost" size="xs" onClick={() => setFormSchedule('')}>
-                    清空预约
-                  </Button>
-                )}
-              </div>
-              <Input
-                id="contest-form-schedule"
-                type="datetime-local"
-                value={formSchedule}
-                disabled={formIsStarted}
-                onChange={(e) => setFormSchedule(e.target.value)}
-              />
-            </div>
-            <DialogFooter className="sm:justify-between">
-              <div>
-                {contestFormMode === 'edit' && !formIsStarted && (
-                  <Button type="button" variant="secondary" disabled={busy} onClick={startEditContestNow}>
-                    <Play className="size-3.5" /> 立即开始比赛
-                  </Button>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setContestFormOpen(false)}>取消</Button>
-                <Button type="submit" disabled={busy}>{busy ? '提交中...' : contestFormMode === 'create' ? '确认创建' : '保存修改'}</Button>
-              </div>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog open={!!deleteContestTarget} onOpenChange={(open) => { if (!open) setDeleteContestTarget(null) }}>
         <AlertDialogContent>

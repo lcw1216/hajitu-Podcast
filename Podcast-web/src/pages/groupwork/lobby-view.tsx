@@ -4,9 +4,7 @@ import { Plus, Trash2, LogOut, ChevronDown, Folder, FolderOpen } from 'lucide-re
 import { api, timeAgo, formatRecordTime, type Contest, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -28,9 +26,6 @@ function contestLocalYear(createdAt: string): number {
 
 export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
   const [contests, setContests] = useState<Contest[] | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [createError, setCreateError] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<Contest | null>(null)
   const [openYears, setOpenYears] = useState<Record<number, boolean>>({})
 
@@ -47,28 +42,6 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
   useEffect(() => {
     load()
   }, [load])
-
-  async function createContest() {
-    const name = newName.trim()
-    if (!name) {
-      setCreateError('比赛名不能为空')
-      return
-    }
-    try {
-      const data = await api<{ success: boolean; contest: Contest }>('/api/contests', {
-        method: 'POST',
-        body: { name },
-      })
-      if (data.success) {
-        setCreateOpen(false)
-        setNewName('')
-        setCreateError('')
-        onNavigate(`contest/${data.contest.id}`)
-      }
-    } catch (e: any) {
-      setCreateError(e.message)
-    }
-  }
 
   async function confirmDelete() {
     if (!deleteTarget) return
@@ -115,7 +88,7 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
           <Badge variant="secondary" className="font-mono">{currentUser.username}</Badge>
           <div className="ml-auto flex items-center gap-2">
             {isAdmin && (
-              <Button size="sm" onClick={() => { setNewName(''); setCreateError(''); setCreateOpen(true) }}>
+              <Button size="sm" onClick={() => onNavigate('contest-new')}>
                 <Plus className="size-4" /> 创建新比赛
               </Button>
             )}
@@ -194,34 +167,6 @@ export function LobbyView({ currentUser, onLogout, onNavigate }: Props) {
           </Card>
         )
       })}
-
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>创建新比赛</DialogTitle>
-            <DialogDescription className="sr-only">输入比赛名称</DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              createContest()
-            }}
-            className="space-y-4"
-          >
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="输入比赛名称"
-              autoFocus
-            />
-            {createError && <p className="text-xs text-destructive">{createError}</p>}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>取消</Button>
-              <Button type="submit">确认创建</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>

@@ -106,3 +106,6 @@ Podcast/acm.db-*
 
 # 本地协作规则（仅本地生效，不入库）
 /AGENTS.md
+
+# 比赛上传文件（本地测试用）
+/contest-uploads/

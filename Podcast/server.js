@@ -121,20 +121,51 @@ function parseUtcTime(value) {
   return new Date(str.replace(' ', 'T') + 'Z');
 }
 
+function isRequestAdmin(req) {
+  return !!findSessionAdmin(req);
+}
+
+function canViewContestAssets(req, contest) {
+  if (!contest) return false;
+  return !!contest.started_at || isRequestAdmin(req);
+}
+
+function rawUpload(limit) {
+  return express.raw({ type: () => true, limit });
+}
+
+function contestUploadDir(contestId) {
+  return path.join(UPLOAD_DIR, 'contest-' + contestId);
+}
+
+function recordImageDir(contestId) {
+  return path.join(contestUploadDir(contestId), 'records');
+}
+
+function detectImageExt(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'png';
+  if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'jpg';
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
 function computeScoreboard(contestId) {
-  const contest = db.prepare('SELECT id, created_at, started_at FROM contests WHERE id = ?').get(contestId);
+  const contest = db.prepare('SELECT id, created_at, started_at, duration_minutes, problem_count FROM contests WHERE id = ?').get(contestId);
   if (!contest) return null;
 
   const records = db.prepare(`
-    SELECT r.id, r.problem, r.status, r.created_at, r.created_by, u.username AS creator_name
+    SELECT r.id, r.problem, r.status, r.code, r.screenshots, r.created_at, r.created_by, u.username AS creator_name
     FROM contest_records r LEFT JOIN users u ON u.id = r.created_by
     WHERE r.contest_id = ?
     ORDER BY r.created_at ASC, r.id ASC
   `).all(contestId);
 
+  const durMinutes = contestDurationMinutes(contest);
+  const probSet = contestProblems(contest);
   const startTime = parseUtcTime(contest.started_at);
   const endTime = startTime
-    ? new Date(startTime.getTime() + CONTEST_DURATION_MINUTES * 60000)
+    ? new Date(startTime.getTime() + durMinutes * 60000)
     : null;
   const now = Date.now();
 
@@ -153,7 +184,7 @@ function computeScoreboard(contestId) {
   let solvedCount = 0;
   let totalPenalty = 0;
 
-  for (const problem of PROBLEM_SET) {
+  for (const problem of probSet) {
     const list = records.filter(r => r.problem === problem);
     const firstAcIndex = list.findIndex(r => r.status === 'AC');
     const countedBeforeAc = firstAcIndex < 0
@@ -181,6 +212,8 @@ function computeScoreboard(contestId) {
         id: r.id,
         problem: r.problem,
         status: r.status,
+        code: r.code || '',
+        screenshots: parseJsonArray(r.screenshots),
         created_at: r.created_at,
         creator_name: r.creator_name || '未知',
         counted: counted,
@@ -191,7 +224,7 @@ function computeScoreboard(contestId) {
     if (firstAcIndex >= 0) {
       const acTime = parseUtcTime(list[firstAcIndex].created_at);
       acMinutes = startTime && acTime
-        ? Math.min(CONTEST_DURATION_MINUTES, Math.max(0, Math.floor((acTime.getTime() - startTime.getTime()) / 60000)))
+        ? Math.min(durMinutes, Math.max(0, Math.floor((acTime.getTime() - startTime.getTime()) / 60000)))
         : 0;
       penalty = startTime ? acMinutes + countedBeforeAc * PENALTY_MINUTES : 0;
       enriched[firstAcIndex].penalty = penalty;
@@ -222,12 +255,12 @@ function computeScoreboard(contestId) {
     contestId: contest.id,
     startAt: contest.started_at,
     endsAt: endTime ? endTime.toISOString() : null,
-    durationMinutes: CONTEST_DURATION_MINUTES,
+    durationMinutes: durMinutes,
     phase: phase,
     remainingSeconds: remainingSeconds,
     serverNow: new Date().toISOString(),
     solvedCount: solvedCount,
-    totalProblems: PROBLEM_SET.length,
+    totalProblems: probSet.length,
     totalPenalty: totalPenalty,
     problems: problems,
     records: recordViews
@@ -250,6 +283,60 @@ if (!contestColumns.some(col => col.name === 'started_at')) {
 const contestScheduleCols = db.prepare('PRAGMA table_info(contests)').all();
 if (!contestScheduleCols.some(col => col.name === 'scheduled_at')) {
   db.exec('ALTER TABLE contests ADD COLUMN scheduled_at DATETIME');
+}
+
+// 比赛自定义配置与题面 PDF
+const contestExtraCols = db.prepare('PRAGMA table_info(contests)').all();
+if (!contestExtraCols.some(col => col.name === 'duration_minutes')) {
+  db.exec('ALTER TABLE contests ADD COLUMN duration_minutes INTEGER DEFAULT 300');
+}
+if (!contestExtraCols.some(col => col.name === 'problem_count')) {
+  db.exec('ALTER TABLE contests ADD COLUMN problem_count INTEGER DEFAULT 14');
+}
+if (!contestExtraCols.some(col => col.name === 'team_name')) {
+  db.exec("ALTER TABLE contests ADD COLUMN team_name TEXT DEFAULT '本队'");
+}
+if (!contestExtraCols.some(col => col.name === 'statement_pdf')) {
+  db.exec('ALTER TABLE contests ADD COLUMN statement_pdf TEXT');
+}
+
+// 提交记录附带代码与截图
+const recordExtraCols = db.prepare('PRAGMA table_info(contest_records)').all();
+if (!recordExtraCols.some(col => col.name === 'code')) {
+  db.exec("ALTER TABLE contest_records ADD COLUMN code TEXT DEFAULT ''");
+}
+if (!recordExtraCols.some(col => col.name === 'screenshots')) {
+  db.exec("ALTER TABLE contest_records ADD COLUMN screenshots TEXT DEFAULT '[]'");
+}
+
+// SRK 模拟榜单（独立表避免列表查询带出大 JSON）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS contest_srk (
+    contest_id INTEGER PRIMARY KEY,
+    data TEXT NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(__dirname, '..', 'contest-uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+function contestProblems(contest) {
+  const n = Math.max(1, Math.min(26, Number(contest && contest.problem_count) || 14));
+  return Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i));
+}
+
+function contestDurationMinutes(contest) {
+  return Math.max(1, Math.min(1440, Number(contest && contest.duration_minutes) || 300));
+}
+
+function parseJsonArray(value) {
+  try {
+    const v = JSON.parse(value || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch (e) {
+    return [];
+  }
 }
 
 // 管理员标记
@@ -437,25 +524,20 @@ app.post('/api/contests', requireAdmin, (req, res) => {
 });
 
 app.delete('/api/contests/:id', requireAdmin, (req, res) => {
-  const contestId = req.params.id;
-
-  const contest = db.prepare('SELECT * FROM contests WHERE id = ?').get(contestId);
+  const contestId = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id FROM contests WHERE id = ?').get(contestId);
   if (!contest) {
     return res.status(404).json({ error: '比赛不存在' });
   }
 
-  db.prepare('DELETE FROM activities WHERE contest_id = ?').run(contestId);
-  db.prepare('DELETE FROM contest_records WHERE contest_id = ?').run(contestId);
-  db.prepare('DELETE FROM submission_versions WHERE contest_id = ?').run(contestId);
-  db.prepare('DELETE FROM submissions WHERE contest_id = ?').run(contestId);
-  db.prepare('DELETE FROM contests WHERE id = ?').run(contestId);
-
+  db.transaction(() => deleteContestCascade(contestId))();
   res.json({ success: true });
 });
 
 app.get('/api/contests/:id', (req, res) => {
   const contest = db.prepare(`
-    SELECT c.*, u.username as creator_name
+    SELECT c.*, u.username as creator_name,
+      (SELECT COUNT(*) FROM contest_srk k WHERE k.contest_id = c.id) AS has_srk
     FROM contests c JOIN users u ON c.creator_id = u.id
     WHERE c.id = ?
   `).get(req.params.id);
@@ -493,7 +575,7 @@ app.get('/api/contests/:id/submissions/:problem/versions', (req, res) => {
   const problem = req.params.problem.toUpperCase();
   const owner = req.query.owner;
 
-  if (!/^[A-N]$/.test(problem) || !owner) {
+  if (!/^[A-Z]$/.test(problem) || !owner) {
     return res.status(400).json({ error: '缺少题目或代码作者参数' });
   }
 
@@ -566,8 +648,8 @@ app.put('/api/contests/:id/submissions/:problem', requireAuth, (req, res) => {
   const userId = req.session.userId;
   const { code } = req.body;
 
-  if (!/^[A-N]$/.test(problem)) {
-    return res.status(400).json({ error: '题目必须是 A-N' });
+  if (!/^[A-Z]$/.test(problem)) {
+    return res.status(400).json({ error: '题目必须是 A-Z' });
   }
 
   const latestVersion = db.prepare(`
@@ -610,8 +692,8 @@ app.delete('/api/contests/:id/submissions/:problem', requireAuth, (req, res) => 
   const problem = req.params.problem.toUpperCase();
   const userId = req.session.userId;
 
-  if (!/^[A-N]$/.test(problem)) {
-    return res.status(400).json({ error: '题目必须是 A-N' });
+  if (!/^[A-Z]$/.test(problem)) {
+    return res.status(400).json({ error: '题目必须是 A-Z' });
   }
 
   db.prepare(
@@ -667,33 +749,181 @@ app.get('/api/contests/:id/scoreboard', (req, res) => {
 
 app.post('/api/contests/:id/records', requireAuth, (req, res) => {
   const contestId = req.params.id;
-  const problem = String((req.body || {}).problem || '').toUpperCase();
-  const status = String((req.body || {}).status || '').toUpperCase();
+  const body = req.body || {};
+  const problem = String(body.problem || '').toUpperCase();
+  const status = String(body.status || '').toUpperCase();
 
-  if (PROBLEM_SET.indexOf(problem) < 0) {
-    return res.status(400).json({ error: '题目必须是 A-N' });
+  const contest = db.prepare('SELECT id, started_at, duration_minutes, problem_count FROM contests WHERE id = ?').get(contestId);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  if (contestProblems(contest).indexOf(problem) < 0) {
+    return res.status(400).json({ error: '题目超出本场比赛题数范围' });
   }
   if (RECORD_STATUSES.indexOf(status) < 0) {
     return res.status(400).json({ error: '判题结果无效' });
-  }
-
-  const contest = db.prepare('SELECT id, started_at FROM contests WHERE id = ?').get(contestId);
-  if (!contest) {
-    return res.status(404).json({ error: '比赛不存在' });
   }
   if (!contest.started_at) {
     return res.status(400).json({ error: '比赛尚未开始，请先开始比赛' });
   }
   const startTime = parseUtcTime(contest.started_at);
-  if (Date.now() >= startTime.getTime() + CONTEST_DURATION_MINUTES * 60000) {
+  if (Date.now() >= startTime.getTime() + contestDurationMinutes(contest) * 60000) {
     return res.status(400).json({ error: '比赛已结束，无法添加记录' });
   }
 
-  db.prepare(
-    'INSERT INTO contest_records (contest_id, problem, status, created_by) VALUES (?, ?, ?, ?)'
-  ).run(contestId, problem, status, req.session.userId);
+  const code = String(body.code || '');
+  if (!code.trim()) {
+    return res.status(400).json({ error: '请上传或填写代码' });
+  }
+  if (code.length > 200000) {
+    return res.status(400).json({ error: '代码内容过长' });
+  }
 
+  const shots = body.screenshots;
+  if (!Array.isArray(shots) || shots.length === 0 || shots.length > 9) {
+    return res.status(400).json({ error: '请上传通过截图（1~9 张）' });
+  }
+  const urlPrefix = `/api/contests/${contestId}/record-images/`;
+  const cleanShots = [];
+  for (const s of shots) {
+    const u = String(s || '');
+    if (!u.startsWith(urlPrefix)) {
+      return res.status(400).json({ error: '截图地址无效' });
+    }
+    const fname = u.slice(urlPrefix.length);
+    if (!/^[a-f0-9]{24}\.(png|jpg|webp)$/.test(fname) || !fs.existsSync(path.join(recordImageDir(contestId), fname))) {
+      return res.status(400).json({ error: '截图文件不存在，请重新上传' });
+    }
+    cleanShots.push(u);
+  }
+
+  const result = db.prepare(
+    'INSERT INTO contest_records (contest_id, problem, status, created_by, code, screenshots) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(contestId, problem, status, req.session.userId, code, JSON.stringify(cleanShots));
+
+  res.json({ success: true, id: result.lastInsertRowid });
+});
+
+app.post('/api/contests/:id/record-images', requireAuth, rawUpload('15mb'), (req, res) => {
+  const contestId = req.params.id;
+  const contest = db.prepare('SELECT id, started_at FROM contests WHERE id = ?').get(contestId);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  if (!canViewContestAssets(req, contest)) {
+    return res.status(403).json({ error: '比赛开始后才可以上传截图' });
+  }
+  const ext = detectImageExt(req.body);
+  if (!ext) {
+    return res.status(400).json({ error: '仅支持 PNG / JPG / WebP 图片' });
+  }
+  const dir = recordImageDir(contestId);
+  fs.mkdirSync(dir, { recursive: true });
+  const fname = crypto.randomBytes(12).toString('hex') + '.' + ext;
+  fs.writeFileSync(path.join(dir, fname), req.body);
+  res.json({ url: `/api/contests/${contestId}/record-images/${fname}` });
+});
+
+app.get('/api/contests/:id/record-images/:file', (req, res) => {
+  const contestId = req.params.id;
+  const fname = String(req.params.file || '');
+  if (!/^[a-f0-9]{24}\.(png|jpg|webp)$/.test(fname)) {
+    return res.status(400).json({ error: '文件名无效' });
+  }
+  const contest = db.prepare('SELECT id, started_at FROM contests WHERE id = ?').get(contestId);
+  if (!contest || !canViewContestAssets(req, contest)) {
+    return res.status(403).json({ error: '比赛开始后才可以查看' });
+  }
+  const filePath = path.join(recordImageDir(contestId), fname);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: '图片不存在' });
+  }
+  res.sendFile(filePath);
+});
+
+app.post('/api/admin/contests/:id/statement', requireAdmin, rawUpload('50mb'), (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id FROM contests WHERE id = ?').get(id);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  if (!Buffer.isBuffer(req.body) || req.body.length < 5 || req.body.toString('latin1', 0, 5) !== '%PDF-') {
+    return res.status(400).json({ error: '请上传有效的 PDF 文件' });
+  }
+  const dir = contestUploadDir(id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'statement.pdf'), req.body);
+  db.prepare('UPDATE contests SET statement_pdf = ? WHERE id = ?').run('statement.pdf', id);
   res.json({ success: true });
+});
+
+app.delete('/api/admin/contests/:id/statement', requireAdmin, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  db.prepare('UPDATE contests SET statement_pdf = NULL WHERE id = ?').run(id);
+  const fp = path.join(contestUploadDir(id), 'statement.pdf');
+  if (fs.existsSync(fp)) fs.unlinkSync(fp);
+  res.json({ success: true });
+});
+
+app.get('/api/contests/:id/statement', (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id, started_at, statement_pdf FROM contests WHERE id = ?').get(id);
+  if (!contest || !contest.statement_pdf) {
+    return res.status(404).json({ error: '未上传题面 PDF' });
+  }
+  if (!canViewContestAssets(req, contest)) {
+    return res.status(403).json({ error: '比赛开始后才会开放题面' });
+  }
+  const fp = path.join(contestUploadDir(id), 'statement.pdf');
+  if (!fs.existsSync(fp)) {
+    return res.status(404).json({ error: '题面文件不存在' });
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'inline; filename="statement.pdf"');
+  res.sendFile(fp);
+});
+
+app.post('/api/admin/contests/:id/srk', requireAdmin, rawUpload('30mb'), (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id FROM contests WHERE id = ?').get(id);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  let data;
+  try {
+    data = JSON.parse(req.body.toString('utf8'));
+  } catch (e) {
+    return res.status(400).json({ error: 'SRK 文件不是有效 JSON' });
+  }
+  if (!data || !Array.isArray(data.problems) || !Array.isArray(data.rows)) {
+    return res.status(400).json({ error: 'SRK 文件缺少 problems 或 rows 字段' });
+  }
+  db.prepare(`
+    INSERT INTO contest_srk (contest_id, data, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(contest_id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP
+  `).run(id, JSON.stringify(data));
+  res.json({ success: true, teams: data.rows.length, problems: data.problems.length });
+});
+
+app.delete('/api/admin/contests/:id/srk', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM contest_srk WHERE contest_id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
+app.get('/api/contests/:id/srk', (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id, started_at FROM contests WHERE id = ?').get(id);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  if (!canViewContestAssets(req, contest)) {
+    return res.status(403).json({ error: '比赛开始后才会开放榜单' });
+  }
+  const row = db.prepare('SELECT data FROM contest_srk WHERE contest_id = ?').get(id);
+  if (!row) {
+    return res.status(404).json({ error: '尚未上传模拟榜单' });
+  }
+  res.json({ srk: JSON.parse(row.data) });
 });
 
 app.delete('/api/contests/:id/records/:recordId', requireAuth, (req, res) => {
@@ -794,7 +1024,11 @@ function deleteContestCascade(contestId) {
   db.prepare('DELETE FROM contest_records WHERE contest_id = ?').run(contestId);
   db.prepare('DELETE FROM submission_versions WHERE contest_id = ?').run(contestId);
   db.prepare('DELETE FROM submissions WHERE contest_id = ?').run(contestId);
+  db.prepare('DELETE FROM contest_srk WHERE contest_id = ?').run(contestId);
   db.prepare('DELETE FROM contests WHERE id = ?').run(contestId);
+  try {
+    fs.rmSync(contestUploadDir(contestId), { recursive: true, force: true });
+  } catch (e) {}
 }
 
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
@@ -916,6 +1150,8 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
 const ADMIN_CONTEST_SELECT = `
   SELECT c.id, c.name, c.creator_id, u.username AS creator_name,
     c.created_at, c.started_at, c.scheduled_at, c.is_finished,
+    c.duration_minutes, c.problem_count, c.team_name, c.statement_pdf,
+    (SELECT COUNT(*) FROM contest_srk k WHERE k.contest_id = c.id) AS has_srk,
     (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = c.id) AS submission_count,
     (SELECT COUNT(*) FROM contest_records r WHERE r.contest_id = c.id) AS record_count
   FROM contests c
@@ -947,28 +1183,51 @@ app.get('/api/admin/contests', requireAdmin, (req, res) => {
   res.json({ contests });
 });
 
+function parseContestBasicFields(body, contest) {
+  const durationRaw = body.duration_minutes !== undefined ? Number(body.duration_minutes) : (contest ? contest.duration_minutes : 300);
+  if (!Number.isFinite(durationRaw) || !Number.isInteger(durationRaw) || durationRaw < 1 || durationRaw > 1440) {
+    return { ok: false, error: '比赛时长需为 1~1440 的整数分钟' };
+  }
+  const countRaw = body.problem_count !== undefined ? Number(body.problem_count) : (contest ? contest.problem_count : 14);
+  if (!Number.isFinite(countRaw) || !Number.isInteger(countRaw) || countRaw < 1 || countRaw > 26) {
+    return { ok: false, error: '题目数量需为 1~26 的整数' };
+  }
+  const teamRaw = body.team_name !== undefined ? String(body.team_name).trim() : (contest ? String(contest.team_name || '').trim() : '本队');
+  if (!teamRaw || teamRaw.length > 60) {
+    return { ok: false, error: '本队队名需为 1~60 个字符' };
+  }
+  return { ok: true, duration_minutes: durationRaw, problem_count: countRaw, team_name: teamRaw };
+}
+
 app.post('/api/admin/contests', requireAdmin, (req, res) => {
-  const name = String((req.body || {}).name || '').trim();
+  const body = req.body || {};
+  const name = String(body.name || '').trim();
   if (!name) {
     return res.status(400).json({ error: '比赛名称不能为空' });
   }
   if (name.length > 100) {
     return res.status(400).json({ error: '比赛名称最多 100 个字符' });
   }
-  const sched = parseScheduledInput((req.body || {}).scheduled_at);
+  const basic = parseContestBasicFields(body, null);
+  if (!basic.ok) {
+    return res.status(400).json({ error: basic.error });
+  }
+  const sched = parseScheduledInput(body.scheduled_at);
   if (!sched.ok) {
     return res.status(400).json({ error: sched.error });
   }
   if (scheduleTooEarly(sched.sql)) {
     return res.status(400).json({ error: '预约开始时间需晚于当前时间' });
   }
-  const result = db.prepare('INSERT INTO contests (name, creator_id, scheduled_at) VALUES (?, ?, ?)').run(name, req.adminUser.id, sched.sql);
+  const result = db.prepare(
+    'INSERT INTO contests (name, creator_id, scheduled_at, duration_minutes, problem_count, team_name) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(name, req.adminUser.id, sched.sql, basic.duration_minutes, basic.problem_count, basic.team_name);
   res.json({ success: true, contest: getAdminContestRow(result.lastInsertRowid) });
 });
 
 app.put('/api/admin/contests/:id', requireAdmin, (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const contest = db.prepare('SELECT id, name, started_at, scheduled_at FROM contests WHERE id = ?').get(id);
+  const contest = db.prepare('SELECT * FROM contests WHERE id = ?').get(id);
   if (!contest) {
     return res.status(404).json({ error: '比赛不存在' });
   }
@@ -980,6 +1239,10 @@ app.put('/api/admin/contests/:id', requireAdmin, (req, res) => {
   }
   if (nextName.length > 100) {
     return res.status(400).json({ error: '比赛名称最多 100 个字符' });
+  }
+  const basic = parseContestBasicFields(body, contest);
+  if (!basic.ok) {
+    return res.status(400).json({ error: basic.error });
   }
 
   let nextSchedule = contest.scheduled_at;
@@ -1000,7 +1263,9 @@ app.put('/api/admin/contests/:id', requireAdmin, (req, res) => {
     nextSchedule = sched.sql;
   }
 
-  db.prepare('UPDATE contests SET name = ?, scheduled_at = ? WHERE id = ?').run(nextName, nextSchedule, id);
+  db.prepare(
+    'UPDATE contests SET name = ?, scheduled_at = ?, duration_minutes = ?, problem_count = ?, team_name = ? WHERE id = ?'
+  ).run(nextName, nextSchedule, basic.duration_minutes, basic.problem_count, basic.team_name, id);
   res.json({ success: true, contest: getAdminContestRow(id) });
 });
 

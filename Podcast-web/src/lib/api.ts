@@ -14,6 +14,11 @@ export interface Contest {
   is_finished?: number
   started_at?: string | null
   scheduled_at?: string | null
+  duration_minutes?: number
+  problem_count?: number
+  team_name?: string
+  statement_pdf?: string | null
+  has_srk?: number
 }
 
 export interface Submission {
@@ -52,6 +57,8 @@ export interface RecordView {
   counted: boolean
   note: string
   penalty?: number
+  code?: string
+  screenshots?: string[]
 }
 
 export interface Scoreboard {
