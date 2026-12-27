@@ -1,14 +1,36 @@
+import { useEffect, useState } from 'react'
 import { Moon, Sun, Box } from 'lucide-react'
 import { useTheme } from 'next-themes'
+import { api, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 
 interface Props {
   active: 'home' | 'problems' | 'acm'
+  user?: User | null
 }
 
-export function SiteHeader({ active }: Props) {
+export function SiteHeader({ active, user }: Props) {
   const { theme, setTheme } = useTheme()
   const isLight = theme === 'light'
+  const [fetchedIsAdmin, setFetchedIsAdmin] = useState(false)
+
+  useEffect(() => {
+    if (user !== undefined) return
+    const check = () => {
+      api<{ user: User | null }>('/api/me')
+        .then((d) => setFetchedIsAdmin(!!d.user?.is_admin))
+        .catch(() => setFetchedIsAdmin(false))
+    }
+    check()
+    window.addEventListener('hashchange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      window.removeEventListener('hashchange', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [user])
+
+  const isAdmin = user !== undefined ? !!user?.is_admin : fetchedIsAdmin
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 h-16 border-b border-border bg-background">
@@ -52,6 +74,14 @@ export function SiteHeader({ active }: Props) {
             >
               ACM-GroupWork
             </a>
+            {isAdmin && (
+              <a
+                href="admin.html"
+                className="inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:text-[13px]"
+              >
+                管理后台
+              </a>
+            )}
           </nav>
         </div>
 

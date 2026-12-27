@@ -110,7 +110,7 @@ export function GroupWorkPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader active="acm" />
+      <SiteHeader active="acm" user={currentUser} />
       <div className="pt-16">{content}</div>
     </div>
   )

@@ -29,6 +29,7 @@ export default defineConfig({
         main: path.resolve(__dirname, 'index.html'),
         'probelm-set': path.resolve(__dirname, 'probelm-set.html'),
         'acm-groupwork': path.resolve(__dirname, 'acm-groupwork.html'),
+        admin: path.resolve(__dirname, 'admin.html'),
       },
     },
   },

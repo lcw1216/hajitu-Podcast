@@ -246,6 +246,28 @@ if (!contestColumns.some(col => col.name === 'started_at')) {
   db.exec('ALTER TABLE contests ADD COLUMN started_at DATETIME');
 }
 
+// 管理员标记
+const userColumns = db.prepare('PRAGMA table_info(users)').all();
+if (!userColumns.some(col => col.name === 'is_admin')) {
+  db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0');
+}
+
+// 通过环境变量 ADMIN_USERNAMES（逗号分隔）指定初始管理员；若库中还没有管理员则兜底首个注册用户
+(function bootstrapAdmins() {
+  const names = (process.env.ADMIN_USERNAMES || '哈基图')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  const promote = db.prepare('UPDATE users SET is_admin = 1 WHERE username = ?');
+  for (const name of names) promote.run(name);
+
+  const adminCount = db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1').get().n;
+  if (adminCount === 0) {
+    const first = db.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
+    if (first) promote.run(db.prepare('SELECT username FROM users WHERE id = ?').get(first.id).username);
+  }
+})();
+
 // 为历史提交补齐初始版本记录（幂等）
 const existingSubmissions = db.prepare(
   'SELECT contest_id, problem, user_id, code, updated_at FROM submissions'
@@ -285,6 +307,16 @@ app.use(session({
 
 app.use(express.static(__dirname));
 
+function toPublicUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    created_at: row.created_at,
+    is_admin: !!row.is_admin
+  };
+}
+
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ error: '请先登录' });
@@ -292,12 +324,36 @@ function requireAuth(req, res, next) {
   next();
 }
 
+function findSessionAdmin(req) {
+  if (req.session.adminUserId) {
+    const u = db.prepare('SELECT id, username, created_at, is_admin FROM users WHERE id = ? AND is_admin = 1').get(req.session.adminUserId);
+    if (u) return { user: u, via: 'admin' };
+  }
+  if (req.session.userId) {
+    const u = db.prepare('SELECT id, username, created_at, is_admin FROM users WHERE id = ? AND is_admin = 1').get(req.session.userId);
+    if (u) return { user: u, via: 'user' };
+  }
+  return null;
+}
+
+function requireAdmin(req, res, next) {
+  const info = findSessionAdmin(req);
+  if (!info) {
+    if (!req.session.adminUserId && !req.session.userId) {
+      return res.status(401).json({ error: '请先登录管理员后台' });
+    }
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+  req.adminUser = info.user;
+  next();
+}
+
 app.get('/api/me', (req, res) => {
   if (!req.session.userId) {
     return res.json({ user: null });
   }
-  const user = db.prepare('SELECT id, username, created_at FROM users WHERE id = ?').get(req.session.userId);
-  res.json({ user });
+  const user = db.prepare('SELECT id, username, created_at, is_admin FROM users WHERE id = ?').get(req.session.userId);
+  res.json({ user: toPublicUser(user) });
 });
 
 app.post('/api/register', (req, res) => {
@@ -319,10 +375,13 @@ app.post('/api/register', (req, res) => {
 
   const salt = crypto.randomBytes(16).toString('hex');
   const password_hash = hashPassword(password, salt);
+  const isFirstUser = db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
 
-  const result = db.prepare('INSERT INTO users (username, password_hash, password_salt) VALUES (?, ?, ?)').run(username.trim(), password_hash, salt);
+  const result = db.prepare(
+    'INSERT INTO users (username, password_hash, password_salt, is_admin) VALUES (?, ?, ?, ?)'
+  ).run(username.trim(), password_hash, salt, isFirstUser ? 1 : 0);
   req.session.userId = result.lastInsertRowid;
-  res.json({ success: true, user: { id: result.lastInsertRowid, username: username.trim() } });
+  res.json({ success: true, user: { id: result.lastInsertRowid, username: username.trim(), is_admin: isFirstUser } });
 });
 
 app.post('/api/login', (req, res) => {
@@ -342,7 +401,7 @@ app.post('/api/login', (req, res) => {
   }
 
   req.session.userId = user.id;
-  res.json({ success: true, user: { id: user.id, username: user.username } });
+  res.json({ success: true, user: toPublicUser(user) });
 });
 
 app.post('/api/logout', (req, res) => {
@@ -677,6 +736,195 @@ app.post('/api/machine-status', requireAuth, (req, res) => {
   ).run(nextId);
 
   res.json({ user: nextId ? { username: target.username } : null });
+});
+
+// ===== 管理员后台接口（独立会话字段 adminUserId，与前台用户登录互不影响） =====
+app.post('/api/admin/login', (req, res) => {
+  const { username, password } = req.body || {};
+  if (!username || !password) {
+    return res.status(400).json({ error: '用户名和密码不能为空' });
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username).trim());
+  if (!user || hashPassword(password, user.password_salt) !== user.password_hash) {
+    return res.status(400).json({ error: '用户名或密码错误' });
+  }
+  if (!user.is_admin) {
+    return res.status(403).json({ error: '该账号没有管理员权限' });
+  }
+
+  req.session.adminUserId = user.id;
+  res.json({ success: true, user: toPublicUser(user) });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  delete req.session.adminUserId;
+  res.json({ success: true });
+});
+
+app.get('/api/admin/me', (req, res) => {
+  const info = findSessionAdmin(req);
+  if (!info) {
+    return res.json({ user: null });
+  }
+  res.json({ user: toPublicUser(info.user), via: info.via });
+});
+
+app.post('/api/admin/machine-status', requireAdmin, (req, res) => {
+  const username = String((req.body || {}).username || '').trim();
+  const target = username
+    ? db.prepare('SELECT id, username FROM users WHERE username = ?').get(username)
+    : null;
+  if (username && !target) {
+    return res.status(404).json({ error: '用户不存在' });
+  }
+  const nextId = target ? target.id : null;
+  db.prepare('UPDATE machine_status SET user_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1').run(nextId);
+  res.json({ user: nextId ? { username: target.username } : null });
+});
+
+function deleteContestCascade(contestId) {
+  db.prepare('DELETE FROM activities WHERE contest_id = ?').run(contestId);
+  db.prepare('DELETE FROM contest_records WHERE contest_id = ?').run(contestId);
+  db.prepare('DELETE FROM submission_versions WHERE contest_id = ?').run(contestId);
+  db.prepare('DELETE FROM submissions WHERE contest_id = ?').run(contestId);
+  db.prepare('DELETE FROM contests WHERE id = ?').run(contestId);
+}
+
+app.get('/api/admin/overview', requireAdmin, (req, res) => {
+  const one = (sql) => db.prepare(sql).get().n;
+  const machine = db.prepare(`
+    SELECT u.username FROM machine_status m
+    LEFT JOIN users u ON u.id = m.user_id
+    WHERE m.id = 1
+  `).get();
+
+  let dbSizeBytes = 0;
+  try {
+    dbSizeBytes = fs.statSync(path.join(__dirname, 'acm.db')).size;
+  } catch (e) {}
+
+  res.json({
+    stats: {
+      users: one('SELECT COUNT(*) AS n FROM users'),
+      contests: one('SELECT COUNT(*) AS n FROM contests'),
+      runningContests: one("SELECT COUNT(*) AS n FROM contests WHERE started_at IS NOT NULL AND is_finished = 0"),
+      submissions: one('SELECT COUNT(*) AS n FROM submissions'),
+      versions: one('SELECT COUNT(*) AS n FROM submission_versions'),
+      records: one('SELECT COUNT(*) AS n FROM contest_records')
+    },
+    machine: { user: machine && machine.username ? { username: machine.username } : null },
+    system: {
+      nodeVersion: process.version,
+      uptimeSeconds: Math.floor(process.uptime()),
+      serverTime: new Date().toISOString(),
+      dbSizeBytes
+    }
+  });
+});
+
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  const users = db.prepare(`
+    SELECT u.id, u.username, u.created_at, u.is_admin,
+      (SELECT COUNT(*) FROM contests c WHERE c.creator_id = u.id) AS contest_count,
+      (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.id) AS submission_count
+    FROM users u
+    ORDER BY u.id ASC
+  `).all().map(u => ({
+    id: u.id,
+    username: u.username,
+    created_at: u.created_at,
+    is_admin: !!u.is_admin,
+    contest_count: u.contest_count,
+    submission_count: u.submission_count
+  }));
+  res.json({ users });
+});
+
+app.post('/api/admin/users/:id/admin', requireAdmin, (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+  const isAdmin = !!(req.body || {}).is_admin;
+  const target = db.prepare('SELECT id, username, is_admin FROM users WHERE id = ?').get(targetId);
+  if (!target) {
+    return res.status(404).json({ error: '用户不存在' });
+  }
+  if (!isAdmin && targetId === req.adminUser.id) {
+    return res.status(400).json({ error: '不能取消自己的管理员权限，请让其他管理员操作' });
+  }
+  if (!isAdmin && target.is_admin) {
+    const admins = db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1').get().n;
+    if (admins <= 1) {
+      return res.status(400).json({ error: '至少需要保留一名管理员' });
+    }
+  }
+  db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, targetId);
+  res.json({ success: true });
+});
+
+app.post('/api/admin/users/:id/password', requireAdmin, (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+  const password = String((req.body || {}).password || '');
+  if (password.length < 3) {
+    return res.status(400).json({ error: '密码至少3个字符' });
+  }
+  const target = db.prepare('SELECT id FROM users WHERE id = ?').get(targetId);
+  if (!target) {
+    return res.status(404).json({ error: '用户不存在' });
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passwordHash = hashPassword(password, salt);
+  db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?').run(passwordHash, salt, targetId);
+  res.json({ success: true });
+});
+
+const deleteUserCascade = db.transaction((userId) => {
+  const ownedContests = db.prepare('SELECT id FROM contests WHERE creator_id = ?').all(userId);
+  for (const c of ownedContests) {
+    deleteContestCascade(c.id);
+  }
+  db.prepare('DELETE FROM submission_versions WHERE user_id = ?').run(userId);
+  db.prepare('DELETE FROM submissions WHERE user_id = ?').run(userId);
+  db.prepare('DELETE FROM activities WHERE user_id = ?').run(userId);
+  db.prepare('DELETE FROM contest_records WHERE created_by = ?').run(userId);
+  db.prepare('UPDATE machine_status SET user_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?').run(userId);
+  db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  return ownedContests.length;
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+  if (targetId === req.adminUser.id) {
+    return res.status(400).json({ error: '不能删除当前登录的管理员账号' });
+  }
+  const target = db.prepare('SELECT id FROM users WHERE id = ?').get(targetId);
+  if (!target) {
+    return res.status(404).json({ error: '用户不存在' });
+  }
+  const deletedContests = deleteUserCascade(targetId);
+  res.json({ success: true, deletedContests });
+});
+
+app.get('/api/admin/contests', requireAdmin, (req, res) => {
+  const contests = db.prepare(`
+    SELECT c.id, c.name, c.creator_id, u.username AS creator_name,
+      c.created_at, c.started_at, c.is_finished,
+      (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = c.id) AS submission_count,
+      (SELECT COUNT(*) FROM contest_records r WHERE r.contest_id = c.id) AS record_count
+    FROM contests c
+    LEFT JOIN users u ON u.id = c.creator_id
+    ORDER BY c.id DESC
+  `).all();
+  res.json({ contests });
+});
+
+app.delete('/api/admin/contests/:id', requireAdmin, (req, res) => {
+  const contestId = parseInt(req.params.id, 10);
+  const contest = db.prepare('SELECT id FROM contests WHERE id = ?').get(contestId);
+  if (!contest) {
+    return res.status(404).json({ error: '比赛不存在' });
+  }
+  db.transaction(() => deleteContestCascade(contestId))();
+  res.json({ success: true });
 });
 
 
