@@ -283,7 +283,6 @@ function AdminDashboard({
   const [formName, setFormName] = useState('')
   const [formSchedule, setFormSchedule] = useState('')
   const [formIsStarted, setFormIsStarted] = useState(false)
-  const [formOriginalSchedule, setFormOriginalSchedule] = useState('')
   const [busy, setBusy] = useState(false)
 
   const loadAll = useCallback(async () => {
@@ -376,7 +375,6 @@ function AdminDashboard({
     setFormName('')
     setFormSchedule('')
     setFormIsStarted(false)
-    setFormOriginalSchedule('')
     setContestFormOpen(true)
   }
 
@@ -385,7 +383,6 @@ function AdminDashboard({
     setEditingContestId(c.id)
     setFormName(c.name)
     setFormSchedule(toLocalInputValue(c.scheduled_at))
-    setFormOriginalSchedule(c.scheduled_at ? formatDateTime(c.scheduled_at) : '')
     setFormIsStarted(!!c.started_at)
     setContestFormOpen(true)
   }
@@ -760,11 +757,7 @@ function AdminDashboard({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{contestFormMode === 'create' ? '新建 / 预约比赛' : '编辑比赛信息'}</DialogTitle>
-            <DialogDescription>
-              {contestFormMode === 'create'
-                ? '填写比赛名称；选择预约时间后，服务器会在到点时自动开始比赛。'
-                : '可修改比赛名称，或调整/取消预约开赛时间。'}
-            </DialogDescription>
+            <DialogDescription className="sr-only">比赛信息表单</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => { e.preventDefault(); submitContestForm() }}
@@ -782,7 +775,7 @@ function AdminDashboard({
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="contest-form-schedule">预约开赛时间（本地时间）</Label>
+                <Label htmlFor="contest-form-schedule">预约开赛时间</Label>
                 {!formIsStarted && formSchedule && (
                   <Button type="button" variant="ghost" size="xs" onClick={() => setFormSchedule('')}>
                     清空预约
@@ -796,14 +789,6 @@ function AdminDashboard({
                 disabled={formIsStarted}
                 onChange={(e) => setFormSchedule(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
-                {formIsStarted
-                  ? '比赛已经开始，不能再设置预约时间。'
-                  : formSchedule
-                    ? '到设定时间将自动开赛（每 3 秒检查一次），也可在下方手动立即开始。'
-                    : '留空则不预约，比赛保持未开始状态。'}
-                {contestFormMode === 'edit' && formOriginalSchedule && !formIsStarted && ` 当前已预约：${formOriginalSchedule}`}
-              </p>
             </div>
             <DialogFooter className="sm:justify-between">
               <div>

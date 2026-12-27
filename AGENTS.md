@@ -7,6 +7,9 @@
   （远端 `origin` 配的是 HTTPS 地址，本机直连可能超时；GitHub SSH 22 端口已验证可用。推送前先用 `git ls-remote` 确认远端无分叉，禁止强制推送覆盖他人提交。）
 - 禁止提交密钥（`*.pem`）、`.env`、`acm.db*`、临时预览文件；这些已在 `.gitignore` 中，不要强行 `git add -f`。
 
+## 前端文案约定
+- 界面只保留标题、标签、按钮等必要文字，不要额外添加解释性说明段落或提示小字，除非用户明确要求。
+
 ## 项目结构
 - `Podcast-web/`：React 19 + Vite 6 + Tailwind 4 + shadcn/ui 前端。多页入口在 `main.tsx` 按文件名切换（`index.html`、`probelm-set.html`、`acm-groupwork.html`、`admin.html`、`board.html`），新增页面需同步 `vite.config.ts` 的 `rollupOptions.input`。
 - `board.html`（排行榜回放）：纯前端功能（`src/pages/board-page.tsx` + `src/lib/srk.ts`），解析 `srk 0.3.x` JSON（XCPCIO/algoUX 格式），默认 fetch 相对路径 `playground.srk.json`（在 `Podcast-web/public/` 随构建进入 `dist/`），支持本地文件选择/拖拽覆盖。计分规则取 `sorter.config`（`AC`/`FB` 为通过，`noPenaltyResults` 不计罚，`timePrecision`/`timeRounding` 取整），终榜名次排序为 `题数降序 → 罚时升序 → 原行序`。
