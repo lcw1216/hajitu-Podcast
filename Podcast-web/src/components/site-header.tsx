@@ -74,27 +74,29 @@ export function SiteHeader({ active, user }: Props) {
             >
               ACM-GroupWork
             </a>
-            {isAdmin && (
-              <a
-                href="admin.html"
-                className="inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:text-[13px]"
-              >
-                管理后台
-              </a>
-            )}
           </nav>
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(isLight ? 'dark' : 'light')}
-          aria-label="切换主题"
-          title="切换主题"
-          className="size-9 shrink-0"
-        >
-          {isLight ? <Moon className="size-4" /> : <Sun className="size-4" />}
-        </Button>
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <a
+              href="admin.html"
+              className="inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:text-[13px]"
+            >
+              管理后台
+            </a>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setTheme(isLight ? 'dark' : 'light')}
+            aria-label="切换主题"
+            title="切换主题"
+            className="size-9 shrink-0"
+          >
+            {isLight ? <Moon className="size-4" /> : <Sun className="size-4" />}
+          </Button>
+        </div>
       </div>
     </header>
   )
