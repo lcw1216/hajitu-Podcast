@@ -132,7 +132,7 @@ export function ProblemSetPage() {
   })
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <SiteHeader active="problems" />
       <div className="flex flex-col pt-16 md:flex-row">
         <aside className="w-full shrink-0 border-b border-border bg-background p-4 md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-64 md:overflow-y-auto md:border-r md:border-b-0 md:p-5">

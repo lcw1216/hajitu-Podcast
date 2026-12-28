@@ -74,8 +74,16 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    background-color: #09090b;
+  }
   body {
     @apply bg-background text-foreground antialiased;
+    background-image: url('./assets/bg-dark.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     font-family: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
 }

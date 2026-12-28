@@ -4,7 +4,7 @@ import { SiteHeader } from '@/components/site-header'
 
 export function HomePage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <SiteHeader active="home" />
       <main className="mx-auto max-w-[68rem] px-4 pt-16 sm:px-6">
         <section className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center gap-8 text-center">
