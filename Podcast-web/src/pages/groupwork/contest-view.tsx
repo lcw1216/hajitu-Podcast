@@ -46,12 +46,9 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
   const [recProblem, setRecProblem] = useState('A')
   const [recStatus, setRecStatus] = useState('AC')
   const [recCode, setRecCode] = useState('')
-  const [recShots, setRecShots] = useState<string[]>([])
-  const [shotBusy, setShotBusy] = useState(false)
   const [deleteRecordId, setDeleteRecordId] = useState<number | null>(null)
   const [viewRecord, setViewRecord] = useState<RecordView | null>(null)
   const codeInputRef = useRef<HTMLInputElement>(null)
-  const imgInputRef = useRef<HTMLInputElement>(null)
 
   const loadContest = useCallback(async () => {
     try {
@@ -180,68 +177,19 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
     }
   }
 
-  const uploadImages = useCallback(async (files: File[]) => {
-    const imgs = files.filter((f) => f.type.startsWith('image/'))
-    if (!imgs.length) return
-    setShotBusy(true)
-    try {
-      const uploaded: string[] = []
-      for (const f of imgs) {
-        const res = await fetch(`/api/contests/${contestId}/record-images`, {
-          method: 'POST',
-          headers: { 'Content-Type': f.type || 'application/octet-stream' },
-          credentials: 'same-origin',
-          body: f,
-        })
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data.error || '图片上传失败')
-        uploaded.push(data.url)
-      }
-      setRecShots((prev) => [...prev, ...uploaded].slice(0, 9))
-    } catch (e: any) {
-      toast.error('上传截图失败：' + e.message)
-    } finally {
-      setShotBusy(false)
-    }
-  }, [contestId])
-
-  useEffect(() => {
-    if (!addOpen) return
-    const onPaste = (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items
-      if (!items) return
-      const files: File[] = []
-      for (const it of Array.from(items)) {
-        if (it.type.startsWith('image/')) {
-          const f = it.getAsFile()
-          if (f) files.push(f)
-        }
-      }
-      if (files.length) {
-        e.preventDefault()
-        uploadImages(files)
-      }
-    }
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
-  }, [addOpen, uploadImages])
-
   function openAddDialog() {
     setRecProblem(probLetters[0] || 'A')
     setRecStatus('AC')
     setRecCode('')
-    setRecShots([])
     setAddOpen(true)
   }
 
   async function addRecord() {
     if (!recCode.trim()) { toast.error('请上传或填写代码'); return }
-    if (recShots.length === 0) { toast.error('请上传截图'); return }
-    if (shotBusy) { toast.error('截图上传中，请稍候'); return }
     try {
       await api(`/api/contests/${contestId}/records`, {
         method: 'POST',
-        body: { problem: recProblem, status: recStatus, code: recCode, screenshots: recShots },
+        body: { problem: recProblem, status: recStatus, code: recCode },
       })
       setAddOpen(false)
       toast.success('记录已添加')
@@ -496,7 +444,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
         </Card>
       </div>
 
-      <Dialog open={addOpen} onOpenChange={(open) => { if (!shotBusy) setAddOpen(open) }}>
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>添加提交记录</DialogTitle>
@@ -554,54 +502,9 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label>截图</Label>
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  const files = Array.from(e.dataTransfer.files || [])
-                  if (files.length) uploadImages(files)
-                }}
-                onClick={() => { if (!shotBusy) imgInputRef.current?.click() }}
-                className="cursor-pointer rounded-md border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground transition-colors hover:border-foreground/40"
-              >
-                {shotBusy ? '上传中...' : 'Ctrl+V 粘贴截图，或拖拽 / 点击选择图片文件'}
-              </div>
-              <input
-                ref={imgInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  const files = Array.from(e.target.files || [])
-                  e.target.value = ''
-                  if (files.length) uploadImages(files)
-                }}
-              />
-              {recShots.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {recShots.map((src, idx) => (
-                    <div key={src} className="relative">
-                      <img src={src} alt="截图预览" className="h-20 w-auto rounded border border-border object-contain" />
-                      <button
-                        type="button"
-                        onClick={() => setRecShots((prev) => prev.filter((_, i) => i !== idx))}
-                        className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-destructive text-xs text-destructive-foreground"
-                        aria-label="移除截图"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <DialogFooter>
-              <Button variant="outline" disabled={shotBusy} onClick={() => setAddOpen(false)}>取消</Button>
-              <Button disabled={shotBusy} onClick={addRecord}>添加</Button>
+              <Button variant="outline" onClick={() => setAddOpen(false)}>取消</Button>
+              <Button onClick={addRecord}>添加</Button>
             </DialogFooter>
           </div>
         </DialogContent>

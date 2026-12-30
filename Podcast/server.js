@@ -779,27 +779,9 @@ app.post('/api/contests/:id/records', requireAuth, (req, res) => {
     return res.status(400).json({ error: '代码内容过长' });
   }
 
-  const shots = body.screenshots;
-  if (!Array.isArray(shots) || shots.length === 0 || shots.length > 9) {
-    return res.status(400).json({ error: '请上传通过截图（1~9 张）' });
-  }
-  const urlPrefix = `/api/contests/${contestId}/record-images/`;
-  const cleanShots = [];
-  for (const s of shots) {
-    const u = String(s || '');
-    if (!u.startsWith(urlPrefix)) {
-      return res.status(400).json({ error: '截图地址无效' });
-    }
-    const fname = u.slice(urlPrefix.length);
-    if (!/^[a-f0-9]{24}\.(png|jpg|webp)$/.test(fname) || !fs.existsSync(path.join(recordImageDir(contestId), fname))) {
-      return res.status(400).json({ error: '截图文件不存在，请重新上传' });
-    }
-    cleanShots.push(u);
-  }
-
   const result = db.prepare(
     'INSERT INTO contest_records (contest_id, problem, status, created_by, code, screenshots) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(contestId, problem, status, req.session.userId, code, JSON.stringify(cleanShots));
+  ).run(contestId, problem, status, req.session.userId, code, JSON.stringify([]));
 
   res.json({ success: true, id: result.lastInsertRowid });
 });
