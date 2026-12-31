@@ -398,7 +398,16 @@ app.use(session({
   }
 }));
 
-app.use(express.static(__dirname));
+// 本地使用 Vite 的构建目录，线上构建产物与 server.js 同目录。
+const dist = path.resolve(__dirname, '../Podcast-web/dist');
+const publicRoot = fs.existsSync(path.join(dist, 'index.html')) ? dist : __dirname;
+const serveWeb = express.static(publicRoot);
+app.use((req, res, next) => {
+  if (/^\/(?:|[\w-]+\.html|problem-set-data\.json|assets\/[\w.-]+)$/.test(req.path)) {
+    return serveWeb(req, res, next);
+  }
+  next();
+});
 
 function toPublicUser(row) {
   if (!row) return null;
