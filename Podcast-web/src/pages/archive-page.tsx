@@ -24,6 +24,12 @@ type EventInfo = {
 type Action = { slug: string; index?: number }
 const letter = (i: number) => String.fromCharCode(65 + i)
 
+function category(event: EventInfo) {
+  if (/邀请赛|\binvitational\b/i.test(event.name)) return '邀请赛'
+  if (event.name.includes('东北地区')) return '东北地区赛'
+  return '其他赛事'
+}
+
 export function ArchivePage() {
   const [route, navigate] = useState(location.hash)
   const [events, setEvents] = useState<EventInfo[]>()
@@ -31,6 +37,7 @@ export function ArchivePage() {
   const [login, ask] = useState<Action>()
   const [busy, wait] = useState(false)
   const [query, search] = useState('')
+  const [selected, setSelected] = useState('全部')
   const [year, filter] = useState('')
   const [failed, fail] = useState(false)
   const [, slug, id, task] = route.match(/^#contest\/(\d{2})(?:\/run\/(\d+)(?:\/([A-Z]))?)?$/) || []
@@ -80,10 +87,12 @@ export function ArchivePage() {
     }
   }
   const current = events?.find((e) => e.slug === slug)
+  const categories = Array.from(new Set(events?.map(category)))
   const list = events?.filter(
     (e) =>
+      (selected === '全部' || category(e) === selected) &&
       e.date.startsWith(year) &&
-      [e.name, ...e.problems.map((p) => p.title)].some((s) =>
+      [e.name, category(e), ...e.problems.map((p) => p.title)].some((s) =>
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   )
@@ -263,8 +272,29 @@ export function ArchivePage() {
                 </div>
               </div>
             </div>
+            <div role="group" aria-label="赛事分类" className="flex flex-wrap gap-2">
+              {['全部', ...categories].map((label) => (
+                <Button key={label} size="sm" aria-pressed={selected === label}
+                  variant={selected === label ? 'default' : 'outline'} onClick={() => setSelected(label)}>
+                  {label}
+                </Button>
+              ))}
+            </div>
             {list?.length ? (
-              list.map(summary)
+              categories.map((label) => {
+                const group = list.filter((event) => category(event) === label)
+                if (!group.length) return null
+                return (
+                  <section key={label} aria-label={label} className="space-y-3">
+                    {selected === '全部' && (
+                      <div className="flex items-center gap-2 pt-2 font-semibold">
+                        {label}<Badge variant="secondary">{group.length} 场</Badge>
+                      </div>
+                    )}
+                    {group.map(summary)}
+                  </section>
+                )
+              })
             ) : (
               <div className="py-12 text-center text-muted-foreground">暂无赛事</div>
             )}
