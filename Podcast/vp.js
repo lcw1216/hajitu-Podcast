@@ -7,8 +7,8 @@ function validate({ name, minutes, problems, srk }) {
   if (!Array.isArray(problems) || !problems.length || problems.length > 26) return '题数限制为 1–26'
   for (const [i, p] of problems.entries()) {
     const alias = String.fromCharCode(65 + i)
-    if (!p || !str(p.title, 150) || !p.title.trim() || !str(p.statement, 100000) || !p.statement.trim())
-      return alias + ' 题缺少标题或题面'
+    if (!p || !str(p.title, 150) || !p.title.trim()) return alias + ' 题缺少标题'
+    if (p.statement != null && !str(p.statement, 100000)) return alias + ' 题面须为不超过 100000 字的文本'
     if (!Number.isInteger(p.limit) || p.limit < 500 || p.limit > 5000) return alias + ' 题时限为 500–5000 ms'
     if (
       !Array.isArray(p.tests) ||
@@ -72,6 +72,9 @@ module.exports = function installVP(app, db, auth, admin) {
     const invalid = validate(req.body || {})
     if (invalid) return error(res, invalid)
     const { name, minutes, problems, srk } = req.body
+    for (const p of problems) {
+      if (!p.statement?.trim()) p.statement = '题面请看pdf'
+    }
     if (req.params.id && !current(req.params.id)) return error(res, '比赛不存在', 404)
     const id = db.transaction(() => {
       const version = sql('INSERT INTO vp_versions(name,minutes,count,teams,data) VALUES(?,?,?,?,?)').run(

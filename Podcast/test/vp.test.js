@@ -78,14 +78,22 @@ test('VP ownership, versioning, judge and expiry', async (t) => {
   await user('vp', config, 403)
   await admin('vp', { ...config, minutes: 0 }, 400)
   await admin('vp', config)
+  for (const statement of [undefined, '', '  \n']) {
+    const body = { ...config, problems: [{ ...config.problems[0], statement }] }
+    const { id } = await admin('vp', body)
+    assert.equal((await admin('vp/' + id + '/edit')).problems[0].statement, '题面请看pdf')
+  }
   await user('vp/1/edit', undefined, 403)
   const base = 'vp/runs/1'
   await user('vp/1/start', {})
   assert.equal((await user('vp/1/start', {})).id, 1)
   await admin('vp/1', { ...config, name: '新版' }, 200, 'PUT')
   assert.equal((await admin('vp/1/edit')).name, '新版')
+  await admin('vp/1', { ...config, problems: [{ ...config.problems[0], statement: '' }] }, 200, 'PUT')
+  assert.equal((await admin('vp/1/edit')).problems[0].statement, '题面请看pdf')
   const { run } = await user(base)
   assert.equal(run.name, '测试')
+  assert.equal(run.problems[0].statement, '求和')
   assert.equal(run.problems[0].tests, undefined)
   await admin(base, undefined, 404)
   await user(base, { problem: 1, lang: 'cpp', code: 'x' }, 400)
@@ -122,4 +130,5 @@ test('VP ownership, versioning, judge and expiry', async (t) => {
   db.close()
   await user(base, { problem: 0, lang: 'cpp', code: 'x' }, 409)
   assert.equal((await user('vp/1/start', {})).id, 2)
+  assert.equal((await user('vp/runs/2')).run.problems[0].statement, '题面请看pdf')
 })
