@@ -15,6 +15,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { OfficialJudge } from '@/components/official-judge'
 import { SiteHeader } from '@/components/site-header'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -615,7 +616,7 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
               </Button>
             ))}
             <span className="ml-auto text-sm text-muted-foreground">
-              通过 {mine.solved}/{r.problems.filter(x=>x.available !== false).length}{!r.practice && ' · 罚时 ' + mine.penaltyMin}
+              通过 {mine.solved}/{r.problems.length}{!r.practice && ' · 罚时 ' + mine.penaltyMin}
             </span>
           </div>
         </CardContent>
@@ -629,7 +630,7 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
                 variant={j === i ? 'default' : 'outline'}
                 size="sm"
                 aria-pressed={i === j}
-                title={_.title + (_.available === false ? ' · 仅题面' : '')}
+                title={_.title + (_.available === false ? ' · 未提供评测数据' : '')}
                 className={`min-w-9 font-mono ${_.available === false ? "opacity-50" : ""} ${i === j ? 'ring-2 ring-teal-500 ring-offset-1 ring-offset-card' : ''} ${mine.cells[j].solved ? 'bg-emerald-700 text-white hover:bg-emerald-800' : mine.cells[j].tries ? 'bg-rose-700 text-white hover:bg-rose-800' : ''}`}
                 onClick={() => select(j)}
               >
@@ -649,7 +650,8 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
                   <h2 className="text-lg font-semibold">
                     {letter(i)}. {p.title}
                   </h2>
-                  <Badge variant="outline">{p.available === false ? '仅题面' : p.limit + ' ms'}</Badge>
+                  <Badge variant="outline">{p.available === false ? '未提供评测数据' : p.limit + ' ms'}</Badge>
+                  {r.slug && <OfficialJudge slug={r.slug} index={i} />}
                   {p.pdf && <a className="text-sm underline" href={p.pdf} target="_blank" rel="noreferrer">打开 PDF</a>}
                 </div>
                 {p.pdf ? <iframe key={p.pdf} title={p.title} src={p.pdf + "#toolbar=0&view=FitH"} className="h-[max(22rem,calc(100dvh-27rem))] w-full rounded-lg" /> : <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>}
@@ -693,10 +695,10 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
                 <ArenaEditor key={key} code={code} lang={lang} change={value => write({ ...draft, [key]: value })} />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">{new Blob([code]).size} / 65536 B</span>
-                  <Button onClick={submit} disabled={p.available === false || busy || running || !left || !code.trim()}>
+                  {p.available === false ? <span className="text-sm text-muted-foreground lg:hidden">未提供评测数据</span> : <Button onClick={submit} disabled={busy || running || !left || !code.trim()}>
                     <Play />
-                    {p.available === false ? '仅题面' : !left ? '已结束' : busy || running ? '评测中' : '提交 ' + letter(i)}
-                  </Button>
+                    {!left ? '已结束' : busy || running ? '评测中' : '提交 ' + letter(i)}
+                  </Button>}
                 </div>
               </CardContent>
             </Card>

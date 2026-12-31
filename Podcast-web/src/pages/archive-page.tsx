@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Archive, ArrowLeft, Play, FileText, Code2, Search, Users, Clock3, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { OfficialJudge } from '@/components/official-judge'
 import { SiteHeader } from '@/components/site-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -87,7 +88,6 @@ export function ArchivePage() {
       ),
   )
   function summary(e: EventInfo) {
-    const count = e.problems.filter((p) => p.available).length
     const solved = e.problems.filter((p) => p.solved).length
     return (
       <Card key={e.slug} className="gap-0 overflow-hidden py-0">
@@ -110,10 +110,10 @@ export function ArchivePage() {
               </a>
             </h2>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              {e.problems.length} 题 <Badge variant="secondary">{count} 题可评测</Badge>
+              {e.problems.length} 题
               {user && (
                 <span className="text-teal-700 dark:text-teal-300">
-                  已通过 {solved}/{count}
+                  已通过 {solved} 题
                 </span>
               )}
             </div>
@@ -142,17 +142,18 @@ export function ArchivePage() {
         {current && (
           <div className="divide-y border-t">
             {e.problems.map((p, i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-6">
+              <div key={i} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-6">
                 <span className="font-mono font-semibold text-muted-foreground">{letter(i)}</span>
                 <a
                   href={paper(e.slug, letter(i))}
                   target="_blank"
                   rel="noreferrer"
-                  className="min-w-0 flex-1 break-words text-sm font-medium hover:underline"
+                  className="min-w-0 flex-1 basis-[calc(100%-2rem)] break-words sm:basis-0 text-sm font-medium hover:underline"
                 >
                   {p.title} <FileText className="inline size-3.5 text-muted-foreground" />
                 </a>
                 {p.solved && <CheckCircle2 aria-label="AC" className="size-4 text-emerald-500" />}
+                <OfficialJudge slug={e.slug} index={i} />
                 {p.available ? (
                   <Button
                     size="sm"
@@ -163,7 +164,7 @@ export function ArchivePage() {
                     提交代码
                   </Button>
                 ) : (
-                  <Badge variant="secondary">仅题面</Badge>
+                  <Badge variant="secondary">未提供评测数据</Badge>
                 )}
               </div>
             ))}

@@ -180,7 +180,7 @@ module.exports = function installVP(app, db, auth, admin, uploads) {
       Buffer.byteLength(code) > 65536
     )
       return error(res, '题号、语言或代码无效（上限 64 KB）')
-    if (r.slug && !archive.task(r.slug, problem)) return error(res, '本题仅提供题面', 409)
+    if (r.slug && !archive.task(r.slug, problem)) return error(res, '未提供评测数据', 409)
     if (!r.practice && sql('SELECT count(*) n FROM vp_jobs WHERE run=?').get(r.id).n >= 300)
       return error(res, '已达本场提交上限', 429)
     const recent = sql(
