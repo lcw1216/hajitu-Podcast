@@ -1307,6 +1307,8 @@ function runScheduledStarts() {
 runScheduledStarts();
 setInterval(runScheduledStarts, 3000).unref();
 
+require('./vp')(app, db, requireAuth, requireAdmin);
+
 app.listen(PORT, () => {
   console.log(`ACM GroupWork server running at http://localhost:${PORT}`);
 });
