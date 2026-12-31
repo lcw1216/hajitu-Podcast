@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { usePoll } from '@/lib/use-poll'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Clock3,
@@ -278,7 +279,7 @@ function Editor({ id }: { id: number }) {
             保存比赛
           </Button>
         </div>
-        <div className="grid grid-cols-[1fr_8rem] gap-4">
+        <div className="grid sm:grid-cols-[1fr_8rem] gap-4">
           <label>
             比赛名称
             <Input className="mt-2" value={c.name} onChange={(e) => set({ ...c, name: e.target.value })} />
@@ -335,7 +336,7 @@ function Editor({ id }: { id: number }) {
             移除题目
           </Button>
         </div>
-        <div className="grid grid-cols-[1fr_8rem] gap-4">
+        <div className="grid sm:grid-cols-[1fr_8rem] gap-4">
           <label>
             题目 {letter(i)}
             <Input className="mt-2" value={p.title} onChange={(e) => patch({ title: e.target.value })} />
@@ -422,14 +423,60 @@ function Editor({ id }: { id: number }) {
   )
 }
 
+function RunClock({ end, offset, duration }: { end: number; offset: number; duration: number }) {
+  const [now, tick] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      tick(Date.now())
+      if (Date.now() + offset >= end) clearInterval(timer)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [end, offset])
+  const left = Math.min(duration, Math.max(0, end - now - offset))
+  return (
+    <>
+      <div className="flex items-center gap-2 font-mono text-sm">
+        <Clock3 className="size-4" />
+        {left ? clock(left) : '已结束'}
+      </div>
+      <div className="h-1 w-full overflow-hidden rounded bg-muted">
+        <div className="h-full bg-primary" style={{ width: (100 - 100 * left / duration) + '%' }} />
+      </div>
+    </>
+  )
+}
+
 function Arena({ id, user }: { id: number; user: User }) {
   const [r, setRun] = useState<Run>()
   const [jobs, setJobs] = useState<Job[]>([])
-  const [now, tick] = useState(0)
+  const [offset, sync] = useState(0)
+  const [revision, refresh] = useState(0)
+  const [, tick] = useState(0)
+  const loaded = useRef(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [tab, go] = useState(0)
   const [i, select] = useState(0)
   const [lang, choose] = useState('cpp')
-  const [draft, write] = useState<Record<string, string>>({})
+  const storageKey = 'vp-draft:' + user.id + ':' + id
+  const [draft, write] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(sessionStorage.getItem(storageKey) || '{}') || {} }
+    catch { return {} }
+  })
+  useEffect(() => {
+    if (!Object.keys(draft).length) return
+    function save() {
+      try { sessionStorage.setItem(storageKey, JSON.stringify(draft)) }
+      catch { /* Continue editing in memory when storage is disabled. */ }
+    }
+    const timer = setTimeout(save, 350)
+    window.addEventListener('pagehide', save)
+    window.addEventListener('hashchange', save)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', save)
+      window.removeEventListener('hashchange', save)
+    }
+  }, [draft, storageKey])
   const [busy, wait] = useState(false)
   const [page, setPage] = useState(0)
   const [view, inspect] = useState<{ id: number; code: string }>()
@@ -437,45 +484,23 @@ function Arena({ id, user }: { id: number; user: User }) {
   const key = i + lang
   const code = draft[key] || ''
   const running = jobs.some(pending)
+  const now = Date.now() + offset
   const finished = !!r && now >= r.start + r.minutes * 60000
-  useEffect(() => {
-    let stop = false,
-      offset = 0
-    api(url)
-      .then((d) => {
-        if (stop) return
-        offset = d.now - Date.now()
-        tick(d.now)
-        setRun(d.run)
-        setJobs(d.jobs)
+  const load = useCallback(async (signal: AbortSignal) => {
+    const d = await api<{ run?: Run; jobs: Job[]; now: number }>(url + (loaded.current ? '?poll=1' : ''), { signal })
+      .catch(error => {
+        if (!signal.aborted && !loaded.current) setLoadFailed(true)
+        throw error
       })
-      .catch(report)
-    const timer = setInterval(() => tick(Date.now() + offset), 1000)
-    return () => {
-      stop = true
-      clearInterval(timer)
+    if (signal.aborted) return
+    if (d.run) {
+      loaded.current = true
+      setRun(d.run)
     }
-  }, [url])
-  useEffect(() => {
-    if (!r) return
-    let stop = false
-    const timer = setInterval(
-      async () => {
-        try {
-          const d = await api(url + '?poll=1')
-          if (!stop) setJobs((old) => (JSON.stringify(old) === JSON.stringify(d.jobs) ? old : d.jobs))
-        } catch (e) {
-          clearInterval(timer)
-          report(e as Error)
-        }
-      },
-      running ? 1200 : finished ? 60000 : 12000,
-    )
-    return () => {
-      stop = true
-      clearInterval(timer)
-    }
-  }, [r, running, url, finished])
+    sync(d.now - Date.now())
+    setJobs(old => JSON.stringify(old) === JSON.stringify(d.jobs) ? old : d.jobs)
+  }, [url, revision])
+  usePoll(load, running ? 1200 : finished ? 60000 : 12000)
   const model = useMemo(() => {
     if (!r) return
     const statuses = r.problems.map((_, index) => ({
@@ -493,17 +518,25 @@ function Arena({ id, user }: { id: number; user: User }) {
     })
   }, [jobs, r, user.username])
   const elapsed = r ? Math.max(0, Math.min(now - r.start, r.minutes * 60000)) : 0
+  const eventTime = model?.standingsTime(elapsed) ?? 0
+  const nextEvent = model?.nextSubmission(elapsed)
+  useEffect(() => {
+    if (!r || !model || finished) return
+    const duration = r.minutes * 60000
+    const next = Math.min(duration, nextEvent ?? duration)
+    const timer = setTimeout(() => tick(n => n + 1), Math.max(1, r.start + next - Date.now() - offset))
+    return () => clearTimeout(timer)
+  }, [r, model, finished, nextEvent, offset])
   const rows = useMemo(
-    () => model?.computeAt(elapsed, { freezeEnabled: false, officialOnly: false }).rows || [],
-    [model, elapsed],
+    () => model?.computeAt(eventTime, { freezeEnabled: false, officialOnly: false }).rows || [],
+    [model, eventTime],
   )
   const mine = rows.find((x) => x.rowIdx === rows.length - 1)
   async function submit() {
     wait(true)
     try {
       await api(url, { method: 'POST', body: { problem: i, lang, code } })
-      const d = await api(url + '?poll=1')
-      setJobs(d.jobs)
+      refresh(n => n + 1)
       go(1)
     } catch (e) {
       report(e as Error)
@@ -513,10 +546,12 @@ function Arena({ id, user }: { id: number; user: User }) {
   }
   if (!r || !mine || !model)
     return (
-      <Button onClick={home}>
-        <ArrowLeft />
-        大厅
-      </Button>
+      <div className="space-y-4">
+        <Button onClick={home}><ArrowLeft />大厅</Button>
+        {loadFailed
+          ? <Button variant="outline" onClick={() => refresh(n => n + 1)}>重试</Button>
+          : <div role="status" aria-label="加载中" className="h-64 animate-pulse rounded-xl bg-muted" />}
+      </div>
     )
   const left = r.minutes * 60000 - elapsed
   const p = r.problems[i]
@@ -532,15 +567,8 @@ function Arena({ id, user }: { id: number; user: User }) {
             <Badge variant="secondary">{user.username}</Badge>
             <div className="ml-auto flex items-center gap-3 font-mono text-sm">
               <Trophy className="size-4" />#{mine.rank}/{rows.length}
-              <Clock3 className="size-4" />
-              {left ? clock(left) : '已结束'}
             </div>
-          </div>
-          <div className="h-1 overflow-hidden rounded bg-muted">
-            <div
-              className="h-full bg-primary"
-              style={{ width: (100 * elapsed) / (r.minutes * 60000) + '%' }}
-            />
+            <RunClock end={r.start + r.minutes * 60000} duration={r.minutes * 60000} offset={offset} />
           </div>
           <div className="flex flex-wrap items-center gap-1">
             {['题目', '我的提交', '排行榜'].map((v, j) => (
@@ -613,7 +641,7 @@ function Arena({ id, user }: { id: number; user: User }) {
                   }
                 }}
               />
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-muted-foreground">{new Blob([code]).size} / 65536 B</span>
                 <Button onClick={submit} disabled={busy || running || !left || !code.trim()}>
                   <Play />
@@ -690,9 +718,9 @@ function Arena({ id, user }: { id: number; user: User }) {
                 下一页
               </Button>
             </div>
-            <div className="overflow-auto">
+            <div className="max-h-[70vh] overflow-auto">
               <table className="w-full whitespace-nowrap text-center text-sm tabular-nums">
-                <thead>
+                <thead className="sticky top-0 bg-card">
                   <tr className="border-b text-muted-foreground">
                     {['排名', '队伍', '通过', '罚时', ...r.problems.map((_, j) => letter(j))].map((v) => (
                       <th key={v} className="p-3">

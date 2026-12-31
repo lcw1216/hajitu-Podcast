@@ -86,10 +86,11 @@ export interface Activity {
   created_at: string
 }
 
-export async function api<T = any>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = any>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const { method = 'GET', body } = options
   const res = await fetch(path, {
     method,
+    signal: options.signal,
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -97,6 +98,13 @@ export async function api<T = any>(path: string, options: { method?: string; bod
   const data = await res.json()
   if (!res.ok) {
     throw new Error(data.error || '请求失败')
+  }
+  if (path === '/api/logout') {
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith('vp-draft:')) sessionStorage.removeItem(key)
+      }
+    } catch { /* Storage may be disabled. */ }
   }
   return data as T
 }

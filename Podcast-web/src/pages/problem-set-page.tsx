@@ -120,16 +120,19 @@ export function ProblemSetPage() {
     })
   }
 
-  let totalAll = 0
-  let totalDone = 0
-  data?.categories.forEach((c) => {
-    c.subs.forEach((s) => {
-      s.problems.forEach((p) => {
-        totalAll++
-        if (doneMap[problemId(p)]) totalDone++
+  const { totalAll, totalDone } = useMemo(() => {
+    let totalAll = 0
+    let totalDone = 0
+    data?.categories.forEach((c) => {
+      c.subs.forEach((s) => {
+        s.problems.forEach((p) => {
+          totalAll++
+          if (doneMap[problemId(p)]) totalDone++
+        })
       })
     })
-  })
+    return { totalAll, totalDone }
+  }, [data, doneMap])
 
   return (
     <div className="min-h-screen text-foreground">

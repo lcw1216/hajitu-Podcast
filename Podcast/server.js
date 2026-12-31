@@ -150,12 +150,12 @@ function detectImageExt(buf) {
   return null;
 }
 
-function computeScoreboard(contestId) {
+function computeScoreboard(contestId, includeCode = true) {
   const contest = db.prepare('SELECT id, created_at, started_at, duration_minutes, problem_count FROM contests WHERE id = ?').get(contestId);
   if (!contest) return null;
 
   const records = db.prepare(`
-    SELECT r.id, r.problem, r.status, r.code, r.screenshots, r.created_at, r.created_by, u.username AS creator_name
+    SELECT r.id, r.problem, r.status, ${includeCode ? 'r.code,' : ''} r.screenshots, r.created_at, r.created_by, u.username AS creator_name
     FROM contest_records r LEFT JOIN users u ON u.id = r.created_by
     WHERE r.contest_id = ?
     ORDER BY r.created_at ASC, r.id ASC
@@ -212,7 +212,7 @@ function computeScoreboard(contestId) {
         id: r.id,
         problem: r.problem,
         status: r.status,
-        code: r.code || '',
+        code: includeCode ? r.code || '' : undefined,
         screenshots: parseJsonArray(r.screenshots),
         created_at: r.created_at,
         creator_name: r.creator_name || '未知',
@@ -543,17 +543,44 @@ app.delete('/api/contests/:id', requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/contests/:id', (req, res) => {
-  const contest = db.prepare(`
+function getContest(id) {
+  return db.prepare(`
     SELECT c.*, u.username as creator_name,
       (SELECT COUNT(*) FROM contest_srk k WHERE k.contest_id = c.id) AS has_srk
     FROM contests c JOIN users u ON c.creator_id = u.id
     WHERE c.id = ?
-  `).get(req.params.id);
+  `).get(id);
+}
+
+app.get('/api/contests/:id', (req, res) => {
+  const contest = getContest(req.params.id);
   if (!contest) {
     return res.status(404).json({ error: '比赛不存在' });
   }
   res.json({ contest });
+});
+
+app.get('/api/contests/:id/records/:recordId/code', (req, res) => {
+  const record = db.prepare('SELECT code FROM contest_records WHERE contest_id = ? AND id = ?')
+    .get(req.params.id, req.params.recordId);
+  if (!record) return res.status(404).json({ error: '记录不存在' });
+  res.json(record);
+});
+
+app.get('/api/contests/:id/live', (req, res) => {
+  const id = req.params.id;
+  const contest = getContest(id);
+  if (!contest) return res.status(404).json({ error: '比赛不存在' });
+  const data = { contest, scoreboard: computeScoreboard(id, false) };
+  if (req.query.board !== '1') {
+    data.activities = getActivities(id, 30);
+    data.user = machineUser();
+    data.submitted = db.prepare(`
+      SELECT s.problem, u.username FROM submissions s JOIN users u ON u.id = s.user_id
+      WHERE s.contest_id = ? AND s.code <> ''
+    `).all(id);
+  }
+  res.json(data);
 });
 
 app.get('/api/contests/:id/submissions', (req, res) => {
@@ -720,17 +747,18 @@ app.delete('/api/contests/:id/submissions/:problem', requireAuth, (req, res) => 
   res.json({ success: true });
 });
 
-app.get('/api/contests/:id/activities', (req, res) => {
-  const contestId = req.params.id;
-  const limit = parseInt(req.query.limit) || 20;
-
-  const activities = db.prepare(`
+function getActivities(contestId, limit) {
+  return db.prepare(`
     SELECT a.id, a.contest_id, a.user_id, u.username, a.problem, a.action, a.created_at
     FROM activities a JOIN users u ON a.user_id = u.id
     WHERE a.contest_id = ?
     ORDER BY a.created_at DESC
     LIMIT ?
   `).all(contestId, limit);
+}
+
+app.get('/api/contests/:id/activities', (req, res) => {
+  const activities = getActivities(req.params.id, parseInt(req.query.limit) || 20);
 
   res.json({ activities });
 });
@@ -933,14 +961,17 @@ app.get('/api/users', (req, res) => {
 });
 
 // ===== 机器占用 =====
-app.get('/api/machine-status', (req, res) => {
+function machineUser() {
   const row = db.prepare(`
     SELECT u.username FROM machine_status m
     LEFT JOIN users u ON u.id = m.user_id
     WHERE m.id = 1
   `).get();
+  return row && row.username ? { username: row.username } : null;
+}
 
-  res.json({ user: row && row.username ? { username: row.username } : null });
+app.get('/api/machine-status', (req, res) => {
+  res.json({ user: machineUser() });
 });
 
 app.post('/api/machine-status', requireAuth, (req, res) => {

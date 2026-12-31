@@ -1,3 +1,4 @@
+import { usePoll } from '@/lib/use-poll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Clock, Star } from 'lucide-react'
 import {
@@ -28,34 +29,24 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
   const [srkData, setSrkData] = useState<SrkData | null>(null)
   const [remainingSeconds, setRemainingSeconds] = useState(0)
 
-  const loadContest = useCallback(async () => {
-    try {
-      const d = await api<{ contest: Contest }>(`/api/contests/${contestId}`)
-      setContest(d.contest)
-    } catch {}
+  const load = useCallback(async (signal: AbortSignal) => {
+    const data = await api<{ contest: Contest; scoreboard: Scoreboard }>(
+      `/api/contests/${contestId}/live?board=1`, { signal }
+    )
+    if (signal.aborted) return
+    setContest(data.contest)
+    const { remainingSeconds, ...standings } = data.scoreboard
+    setRemainingSeconds(remainingSeconds || 0)
+    // Keep the compiled SRK model while only the countdown changes.
+    setScoreboard(previous => {
+      if (previous) {
+        const { remainingSeconds: _, ...old } = previous
+        if (JSON.stringify(old) === JSON.stringify(standings)) return previous
+      }
+      return data.scoreboard
+    })
   }, [contestId])
-
-  const loadScoreboard = useCallback(async () => {
-    try {
-      const data = await api<Scoreboard>(`/api/contests/${contestId}/scoreboard`)
-      setScoreboard(data)
-    } catch {}
-  }, [contestId])
-
-  useEffect(() => {
-    loadContest()
-    loadScoreboard()
-    const timer = setInterval(() => {
-      loadContest()
-      loadScoreboard()
-    }, POLL_INTERVAL)
-    return () => clearInterval(timer)
-  }, [loadContest, loadScoreboard])
-
-  useEffect(() => {
-    if (!scoreboard) return
-    setRemainingSeconds(scoreboard.remainingSeconds || 0)
-  }, [scoreboard?.remainingSeconds, scoreboard?.phase])
+  usePoll(load, POLL_INTERVAL)
 
   const phase = scoreboard?.phase || 'not_started'
   useEffect(() => {
@@ -129,10 +120,11 @@ export function ContestBoardView({ contestId, onNavigate }: Props) {
       ? durationSeconds * 1000
       : Math.max(0, (durationSeconds - remainingSeconds) * 1000)
 
+  const eventTime = mergedModel?.standingsTime(elapsedMs) ?? 0
   const boardState = useMemo(() => {
     if (!mergedModel || !started) return null
-    return mergedModel.computeAt(elapsedMs, { freezeEnabled: false, officialOnly: false })
-  }, [mergedModel, elapsedMs, started])
+    return mergedModel.computeAt(eventTime, { freezeEnabled: false, officialOnly: false })
+  }, [mergedModel, eventTime, started])
 
   const ended = phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)
   const medalThresholds = useMemo(() => {

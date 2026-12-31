@@ -1,3 +1,4 @@
+import { usePoll } from '@/lib/use-poll'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ArrowLeft, Plus, Clock, ExternalLink, Upload, Trophy } from 'lucide-react'
@@ -36,10 +37,13 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
   branchRef.current = branch
 
   const [machineUser, setMachineUser] = useState<string | null>(null)
-  const [submittedSet, setSubmittedSet] = useState<Record<string, boolean>>({})
+  const [submitted, setSubmitted] = useState<{ username: string; problem: string }[]>([])
+  const submittedSet = useMemo(() => Object.fromEntries(
+    submitted.filter(s => s.username === branch).map(s => [s.problem, true])
+  ), [submitted, branch])
   const [scoreboard, setScoreboard] = useState<Scoreboard | null>(null)
   const [activities, setActivities] = useState<Activity[]>([])
-  const [remainingSeconds, setRemainingSeconds] = useState(0)
+  const [revision, refresh] = useState(0)
   const [pdfOpen, setPdfOpen] = useState(true)
 
   const [addOpen, setAddOpen] = useState(false)
@@ -48,56 +52,37 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
   const [recCode, setRecCode] = useState('')
   const [deleteRecordId, setDeleteRecordId] = useState<number | null>(null)
   const [viewRecord, setViewRecord] = useState<RecordView | null>(null)
+  const detailRequest = useRef(0)
+  async function openRecord(record: RecordView) {
+    const seq = ++detailRequest.current
+    try {
+      const { code } = await api<{ code: string }>(`/api/contests/${contestId}/records/${record.id}/code`)
+      if (seq === detailRequest.current) setViewRecord({ ...record, code })
+    } catch (error) {
+      if (seq === detailRequest.current) toast.error((error as Error).message)
+    }
+  }
+
   const codeInputRef = useRef<HTMLInputElement>(null)
 
-  const loadContest = useCallback(async () => {
-    try {
-      const d = await api<{ contest: Contest }>(`/api/contests/${contestId}`)
-      setContest(d.contest)
-    } catch {}
-  }, [contestId])
-
-  const loadSubmissions = useCallback(async (b: string) => {
-    try {
-      const data = await api<{ submissions: { username: string; problem: string; code: string }[] }>(
-        `/api/contests/${contestId}/submissions`
-      )
-      const set: Record<string, boolean> = {}
-      for (const s of data.submissions || []) {
-        if (s.username === b && s.code) set[s.problem] = true
-      }
-      setSubmittedSet(set)
-    } catch {}
-  }, [contestId])
-
-  const loadScoreboard = useCallback(async () => {
-    try {
-      const data = await api<Scoreboard>(`/api/contests/${contestId}/scoreboard`)
-      setScoreboard(data)
-    } catch {}
-  }, [contestId])
-
-  const loadActivities = useCallback(async () => {
-    try {
-      const data = await api<{ activities: Activity[] }>(`/api/contests/${contestId}/activities?limit=30`)
-      setActivities(data.activities || [])
-    } catch {}
-  }, [contestId])
-
-  const loadMachine = useCallback(async () => {
-    try {
-      const data = await api<{ user: { username: string } | null }>('/api/machine-status')
-      setMachineUser(data.user ? data.user.username : null)
-    } catch {}
-  }, [])
+  const load = useCallback(async (signal: AbortSignal) => {
+    const data = await api<{
+      contest: Contest
+      scoreboard: Scoreboard
+      activities: Activity[]
+      user: { username: string } | null
+      submitted: { username: string; problem: string }[]
+    }>(`/api/contests/${contestId}/live`, { signal })
+    if (signal.aborted) return
+    setContest(data.contest)
+    setScoreboard(data.scoreboard)
+    setActivities(data.activities)
+    setMachineUser(data.user?.username ?? null)
+    setSubmitted(data.submitted)
+  }, [contestId, revision])
+  usePoll(load, POLL_INTERVAL)
 
   useEffect(() => {
-    loadContest()
-    loadSubmissions(branchRef.current)
-    loadScoreboard()
-    loadActivities()
-    loadMachine()
-
     api<{ users: { id: number; username: string }[] }>('/api/users')
       .then((d) => {
         const list = d.users || []
@@ -109,31 +94,9 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
       })
       .catch(() => {})
 
-    const timer = setInterval(() => {
-      loadContest()
-      loadActivities()
-      loadScoreboard()
-      loadMachine()
-    }, POLL_INTERVAL)
-
-    return () => clearInterval(timer)
-  }, [contestId, currentUser.username, loadContest, loadSubmissions, loadScoreboard, loadActivities, loadMachine])
-
-  useEffect(() => {
-    if (!scoreboard) return
-    setRemainingSeconds(scoreboard.remainingSeconds || 0)
-  }, [scoreboard?.remainingSeconds, scoreboard?.phase])
+  }, [contestId, currentUser.username])
 
   const phase = scoreboard?.phase || 'not_started'
-
-  useEffect(() => {
-    if (phase !== 'running') return
-    const id = setInterval(() => {
-      setRemainingSeconds((s) => (s > 0 ? s - 1 : 0))
-    }, 1000)
-    return () => clearInterval(id)
-  }, [phase])
-
   const problemCount = contest?.problem_count ?? 14
   const probLetters = useMemo(() => {
     if (scoreboard?.problems?.length) return scoreboard.problems.map((p) => p.problem)
@@ -149,7 +112,6 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
     setBranch(next)
     branchRef.current = next
     onViewingUserChange(next)
-    loadSubmissions(next)
   }
 
   async function onMachineClick(name: string) {
@@ -160,6 +122,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
       })
       const mu = data.user ? data.user.username : null
       setMachineUser(mu)
+      refresh(n => n + 1)
       toast.success(mu ? `${mu} 开始占机` : '已释放机器')
     } catch (e: any) {
       toast.error('操作失败：' + e.message)
@@ -170,8 +133,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
     try {
       await api(`/api/contests/${contestId}/start`, { method: 'POST' })
       toast.success('比赛已开始')
-      loadScoreboard()
-      loadContest()
+      refresh(n => n + 1)
     } catch (e: any) {
       toast.error('开始失败：' + e.message)
     }
@@ -193,7 +155,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
       })
       setAddOpen(false)
       toast.success('记录已添加')
-      loadScoreboard()
+      refresh(n => n + 1)
     } catch (e: any) {
       toast.error('添加失败：' + e.message)
     }
@@ -206,17 +168,10 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
     try {
       await api(`/api/contests/${contestId}/records/${rid}`, { method: 'DELETE' })
       toast.success('记录已删除')
-      loadScoreboard()
+      refresh(n => n + 1)
     } catch (e: any) {
       toast.error('删除失败：' + e.message)
     }
-  }
-
-  let timerText = '未开始'
-  if (phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)) {
-    timerText = `已结束（${(scoreboard?.durationMinutes || 300) / 60} 小时）`
-  } else if (phase === 'running') {
-    timerText = `剩余 ${formatClock(remainingSeconds)} / 已用 ${formatClock(durationSeconds - remainingSeconds)}`
   }
 
   const records = scoreboard?.records || []
@@ -287,7 +242,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
             <span className="text-xs text-muted-foreground">比赛计时</span>
             <span className="flex items-center gap-1.5 font-mono text-sm font-medium">
               <Clock className="size-3.5 text-muted-foreground" />
-              {timerText}
+              <ContestTimer scoreboard={scoreboard} durationSeconds={durationSeconds} />
             </span>
             {phase === 'not_started' && (
               <Button size="sm" onClick={startContest}>开始比赛</Button>
@@ -419,7 +374,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
                 {[...records].reverse().map((r) => (
                   <li
                     key={r.id}
-                    onClick={() => setViewRecord(r)}
+                    onClick={() => openRecord(r)}
                     className="grid cursor-pointer grid-cols-[4.8rem_2.5rem_auto] items-center gap-2 border-b border-border px-4 py-2.5 text-xs transition-colors last:border-b-0 hover:bg-accent/30 sm:grid-cols-[5.2rem_2.8rem_auto_minmax(0,1fr)_auto] sm:gap-3"
                   >
                     <span className="font-mono text-muted-foreground">{formatRecordTime(r.created_at)}</span>
@@ -550,4 +505,31 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
       </AlertDialog>
     </div>
   )
+}
+
+function ContestTimer({ scoreboard, durationSeconds }: { scoreboard: Scoreboard | null; durationSeconds: number }) {
+  const [remainingSeconds, setRemainingSeconds] = useState(0)
+  useEffect(() => {
+    if (!scoreboard) return
+    setRemainingSeconds(scoreboard.remainingSeconds || 0)
+  }, [scoreboard?.remainingSeconds, scoreboard?.phase])
+
+  const phase = scoreboard?.phase || 'not_started'
+
+  useEffect(() => {
+    if (phase !== 'running') return
+    const id = setInterval(() => {
+      setRemainingSeconds((s) => (s > 0 ? s - 1 : 0))
+    }, 1000)
+    return () => clearInterval(id)
+  }, [phase])
+
+  let timerText = '未开始'
+  if (phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)) {
+    timerText = `已结束（${(scoreboard?.durationMinutes || 300) / 60} 小时）`
+  } else if (phase === 'running') {
+    timerText = `剩余 ${formatClock(remainingSeconds)} / 已用 ${formatClock(durationSeconds - remainingSeconds)}`
+  }
+
+  return <>{timerText}</>
 }

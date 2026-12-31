@@ -358,6 +358,26 @@ export class SrkModel {
     return { rows, probAccepted, probFirstBlood, effectiveMs: effMs, isFrozen }
   }
 
+  // With freezing disabled the standings only change at submission times.
+  private eventIndex(ms: number): number {
+    let lo = 0, hi = this.events.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (this.events[mid].ms <= ms) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+
+  nextSubmission(ms: number): number | undefined {
+    return this.events[this.eventIndex(ms)]?.ms
+  }
+
+  standingsTime(ms: number): number {
+    const lo = this.eventIndex(ms)
+    return lo ? this.events[lo - 1].ms : 0
+  }
+
   jumpEvent(fromMs: number, dir: 1 | -1): number | null {
     const list = this.events
     if (!list.length) return null
