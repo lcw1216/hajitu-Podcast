@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ArrowLeft, Copy, Maximize2 } from 'lucide-react'
 import {
-  api, timeAgo, type Submission, type SubmissionVersion, type User,
+  api, timeAgo, type SubmissionVersion, type User,
 } from '@/lib/api'
 import { highlightCpp } from '@/lib/cpp-highlight'
 import { Button } from '@/components/ui/button'
@@ -51,34 +51,34 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
   const [confirmType, setConfirmType] = useState<'version' | 'code' | null>(null)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
 
-  const highlightRef = useRef<HTMLPreElement>(null)
+  const request = useRef<AbortController | null>(null)
   const reqSeq = useRef(0)
 
   const loadFor = useCallback(async (owner: string) => {
     const seq = ++reqSeq.current
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
     setLoading(true)
     try {
-      const data = await api<{ submissions: Submission[] }>(`/api/contests/${contestId}/submissions?problem=${problem}`)
+      // The server backfills legacy submissions and keeps the last version current.
+      const { versions } = await api<{ versions: SubmissionVersion[] }>(
+        `/api/contests/${contestId}/submissions/${problem}/versions?owner=${encodeURIComponent(owner)}`,
+        { signal: controller.signal }
+      )
       if (seq !== reqSeq.current) return
-      const found = (data.submissions || []).find((s) => s.username === owner)
-      const code = found && found.code ? found.code : ''
+      const code = versions[versions.length - 1]?.code || ''
       setLastLoadedCode(code)
       setEditorCode(code)
-
-      if (code && owner) {
-        const vData = await api<{ versions: SubmissionVersion[] }>(
-          `/api/contests/${contestId}/submissions/${problem}/versions?owner=${encodeURIComponent(owner)}`
-        )
-        if (seq !== reqSeq.current) return
-        const list = vData.versions || []
-        setVersions(list)
-        setSelectedIndex(list.length - 1)
-      } else {
-        setVersions([])
-        setSelectedIndex(-1)
-      }
+      setVersions(versions)
+      setSelectedIndex(versions.length - 1)
     } catch (e: any) {
-      if (seq === reqSeq.current) toast.error('加载代码失败：' + e.message)
+      if (seq !== reqSeq.current) return
+      setLastLoadedCode('')
+      setEditorCode('')
+      setVersions([])
+      setSelectedIndex(-1)
+      toast.error('加载代码失败：' + e.message)
     } finally {
       if (seq === reqSeq.current) setLoading(false)
     }
@@ -92,6 +92,7 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
 
   useEffect(() => {
     loadFor(branchUser)
+    return () => { reqSeq.current++; request.current?.abort() }
   }, [branchUser, loadFor])
 
   const isMe = branchUser === currentUser.username
@@ -162,7 +163,7 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
       })
       setRenameOpen(false)
       toast.success('版本已重命名')
-      loadFor(branchUser)
+      setVersions(list => list.map(v => v.id === selectedVersion.id ? { ...v, name: renameValue.trim() } : v))
     } catch (e: any) {
       setRenameOpen(false)
       toast.error('重命名失败：' + e.message)
@@ -213,11 +214,6 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
     }
   }
 
-  function syncScroll(e: React.UIEvent<HTMLTextAreaElement>) {
-    if (!highlightRef.current) return
-    highlightRef.current.scrollTop = e.currentTarget.scrollTop
-    highlightRef.current.scrollLeft = e.currentTarget.scrollLeft
-  }
 
   useEffect(() => {
     if (!PROBLEMS.includes(problem)) onNavigate(`contest/${contestId}`)
@@ -241,7 +237,7 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
         <h1 className="text-2xl font-semibold tracking-tight">Problem {problem}</h1>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span>查看分支：</span>
-          <Select value={branchUser} onValueChange={setBranchUser}>
+          <Select disabled={submitting} value={branchUser} onValueChange={setBranchUser}>
             <SelectTrigger size="sm" className="w-36">
               <SelectValue />
             </SelectTrigger>
@@ -277,26 +273,7 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
               {highlightCpp(selectedVersion?.code || '')}
             </pre>
           ) : isMe ? (
-            <div className="relative h-80 min-h-[20rem] max-h-[35rem]">
-              <pre
-                ref={highlightRef}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 m-0 overflow-hidden p-4 text-foreground"
-                style={CODE_STYLE}
-              >
-                {highlightCpp(editorCode)}{'\n'}
-              </pre>
-              <textarea
-                value={editorCode}
-                onChange={(e) => setEditorCode(e.target.value)}
-                onScroll={syncScroll}
-                wrap="off"
-                spellCheck={false}
-                placeholder="在此粘贴代码..."
-                className="relative z-10 block size-full resize-none overflow-auto bg-transparent p-4 text-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-primary/20"
-                style={CODE_STYLE}
-              />
-            </div>
+            <CodeEditor value={editorCode} onChange={setEditorCode} />
           ) : lastLoadedCode ? (
             <pre className="m-0 max-h-[35rem] overflow-auto p-4 text-foreground" style={CODE_STYLE}>
               {highlightCpp(lastLoadedCode)}
@@ -307,7 +284,7 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
         </CardContent>
       </Card>
 
-      {versions.length > 0 && (
+      {!loading && versions.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
           <span className="text-xs text-muted-foreground">历史版本</span>
           <Select value={String(selectedIndex)} onValueChange={(v) => setSelectedIndex(parseInt(v, 10))}>
@@ -334,7 +311,7 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
         </div>
       )}
 
-      {isMe && !isPreview && (
+      {!loading && isMe && !isPreview && (
         <div className="mt-4 flex items-center gap-2.5">
           <Button onClick={submitCode} disabled={editorCode === lastLoadedCode || submitting}>
             提交
@@ -403,6 +380,52 @@ export function ProblemView({ contestId, problem: rawProblem, queryUser, current
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+const Highlight = memo(function Highlight({ code }: { code: string }) {
+  return <>{highlightCpp(code)}{'\n'}</>
+})
+
+function CodeEditor({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  const input = useRef<HTMLTextAreaElement>(null)
+  const overlay = useRef<HTMLPreElement>(null)
+  const [settled, setSettled] = useState(value)
+  // Keep native text visible during bursts of typing instead of rendering stale tokens.
+  const code = value.length < 3000 ? value : settled
+  const pending = code !== value
+  useEffect(() => {
+    if (!pending) return
+    const timer = setTimeout(() => setSettled(value), 150)
+    return () => clearTimeout(timer)
+  }, [pending, value])
+
+  function syncScroll() {
+    if (!overlay.current || !input.current) return
+    overlay.current.scrollTop = input.current.scrollTop
+    overlay.current.scrollLeft = input.current.scrollLeft
+  }
+  useLayoutEffect(syncScroll, [code, pending])
+
+  return (
+    <div className="relative h-80 min-h-[20rem] max-h-[35rem]">
+      <pre ref={overlay} aria-hidden="true" hidden={pending}
+        className="pointer-events-none absolute inset-0 m-0 overflow-hidden p-4 text-foreground"
+        style={CODE_STYLE}>
+        <Highlight code={code} />
+      </pre>
+      <textarea
+        ref={input}
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        onScroll={syncScroll}
+        wrap="off"
+        spellCheck={false}
+        placeholder="在此粘贴代码..."
+        className={`relative z-10 block size-full resize-none overflow-auto bg-transparent p-4 caret-foreground outline-none placeholder:text-muted-foreground selection:bg-primary/20 ${pending ? 'text-foreground' : 'text-transparent'}`}
+        style={CODE_STYLE}
+      />
     </div>
   )
 }

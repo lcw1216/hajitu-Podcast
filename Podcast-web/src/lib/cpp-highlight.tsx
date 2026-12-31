@@ -46,7 +46,10 @@ export function highlightCpp(code: string): React.ReactNode[] {
       else if (CPP_TYPES.has(token) || /^[A-Z]/.test(token)) cls = 'tok-type'
     }
 
-    nodes.push(cls ? React.createElement('span', { key: i++, className: cls }, token) : token)
+    const last = nodes[nodes.length - 1]
+    if (cls) nodes.push(React.createElement('span', { key: i++, className: cls }, token))
+    else if (typeof last === 'string') nodes[nodes.length - 1] = last + token
+    else nodes.push(token)
   }
   return nodes
 }

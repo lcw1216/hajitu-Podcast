@@ -63,7 +63,7 @@ export function VirtualContestPage() {
   useEffect(() => {
     api('/api/me')
       .then((d) => setUser(d.user))
-      .catch(report)
+      .catch(error => { setUser(null); report(error) })
     const change = () => {
       setRoute(location.hash)
       window.scrollTo(0, 0)
@@ -74,7 +74,7 @@ export function VirtualContestPage() {
   const [, page, id] = route.match(/^#(edit|run)\/(\d+)$/) || []
   return (
     <div className="min-h-screen text-foreground">
-      <SiteHeader active="virtual" user={user} />
+      <SiteHeader active="virtual" user={user ?? null} />
       <main className="mx-auto max-w-6xl px-4 pt-24 pb-12 sm:px-6" key={route}>
         {user === undefined ? null : !user ? (
           <AuthView onSuccess={setUser} />
@@ -462,21 +462,24 @@ function Arena({ id, user }: { id: number; user: User }) {
     try { return JSON.parse(sessionStorage.getItem(storageKey) || '{}') || {} }
     catch { return {} }
   })
+  const latestDraft = useRef(draft)
+  const saveDraft = useCallback(() => {
+    if (!Object.keys(latestDraft.current).length) return
+    try { sessionStorage.setItem(storageKey, JSON.stringify(latestDraft.current)) }
+    catch { /* Continue editing in memory when storage is disabled. */ }
+  }, [storageKey])
   useEffect(() => {
-    if (!Object.keys(draft).length) return
-    function save() {
-      try { sessionStorage.setItem(storageKey, JSON.stringify(draft)) }
-      catch { /* Continue editing in memory when storage is disabled. */ }
-    }
-    const timer = setTimeout(save, 350)
-    window.addEventListener('pagehide', save)
-    window.addEventListener('hashchange', save)
+    latestDraft.current = draft
+    const timer = setTimeout(saveDraft, 350)
+    return () => clearTimeout(timer)
+  }, [draft, saveDraft])
+  useEffect(() => {
+    window.addEventListener('pagehide', saveDraft)
     return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pagehide', save)
-      window.removeEventListener('hashchange', save)
+      window.removeEventListener('pagehide', saveDraft)
+      saveDraft()
     }
-  }, [draft, storageKey])
+  }, [saveDraft])
   const [busy, wait] = useState(false)
   const [page, setPage] = useState(0)
   const [view, inspect] = useState<{ id: number; code: string }>()

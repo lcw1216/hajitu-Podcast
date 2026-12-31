@@ -55,11 +55,15 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
   const detailRequest = useRef(0)
   async function openRecord(record: RecordView) {
     const seq = ++detailRequest.current
+    setViewRecord(record)
     try {
       const { code } = await api<{ code: string }>(`/api/contests/${contestId}/records/${record.id}/code`)
       if (seq === detailRequest.current) setViewRecord({ ...record, code })
     } catch (error) {
-      if (seq === detailRequest.current) toast.error((error as Error).message)
+      if (seq === detailRequest.current) {
+        setViewRecord(null)
+        toast.error((error as Error).message)
+      }
     }
   }
 
@@ -465,7 +469,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!viewRecord} onOpenChange={(open) => { if (!open) setViewRecord(null) }}>
+      <Dialog open={!!viewRecord} onOpenChange={(open) => { if (!open) { detailRequest.current++; setViewRecord(null) } }}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -476,7 +480,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
           </DialogHeader>
           {viewRecord && (
             <div className="space-y-4">
-              <pre className="max-h-80 overflow-auto rounded-md border border-border bg-muted/20 p-3 font-mono text-xs">{viewRecord.code || ''}</pre>
+              <pre className="max-h-80 overflow-auto rounded-md border border-border bg-muted/20 p-3 font-mono text-xs">{viewRecord.code === undefined ? <span className="block h-16 animate-pulse bg-muted" /> : viewRecord.code}</pre>
               {viewRecord.screenshots && viewRecord.screenshots.length > 0 && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {viewRecord.screenshots.map((src) => (

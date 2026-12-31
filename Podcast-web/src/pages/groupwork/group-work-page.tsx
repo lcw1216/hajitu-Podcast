@@ -43,12 +43,12 @@ export function GroupWorkPage() {
 
   useEffect(() => {
     if (!authChecked) return
-    if (!currentUser) {
-      if (hash !== 'login') navigate('login')
-    } else if (!hash || hash === 'login') {
-      navigate('lobby')
+    const next = !currentUser ? 'login' : !hash || hash === 'login' ? 'lobby' : hash
+    if (next !== hash) {
+      history.replaceState(null, '', '#' + next)
+      setHash(next)
     }
-  }, [authChecked, currentUser, hash, navigate])
+  }, [authChecked, currentUser, hash])
 
   let content: React.ReactNode
   if (!authChecked) {

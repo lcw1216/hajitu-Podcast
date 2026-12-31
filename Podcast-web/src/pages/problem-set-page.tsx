@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Circle, CheckCircle2, Pencil, Search } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
 import { Input } from '@/components/ui/input'
@@ -111,14 +111,14 @@ export function ProblemSetPage() {
     })
   }, [currentCat, search, maxRating])
 
-  const toggleDone = (id: string) => {
+  const toggleDone = useCallback((id: string) => {
     setDoneMap((prev) => {
       const next = { ...prev }
       if (next[id]) delete next[id]
       else next[id] = true
       return next
     })
-  }
+  }, [])
 
   const { totalAll, totalDone } = useMemo(() => {
     let totalAll = 0
@@ -268,46 +268,7 @@ export function ProblemSetPage() {
                           const id = problemId(p)
                           const isDone = !!doneMap[id]
                           return (
-                            <li
-                              key={id}
-                              onClick={(e) => {
-                                if ((e.target as HTMLElement).closest('a')) return
-                                toggleDone(id)
-                              }}
-                              className="flex cursor-pointer flex-wrap items-center gap-3 border-t border-border px-5 py-3 text-sm transition-colors first:border-t-0 hover:bg-accent/50 sm:flex-nowrap"
-                            >
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  toggleDone(id)
-                                }}
-                                aria-label="标记完成"
-                                className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
-                              >
-                                {isDone ? (
-                                  <CheckCircle2 className="size-4 text-green-500" />
-                                ) : (
-                                  <Circle className="size-4" />
-                                )}
-                              </button>
-                              <a
-                                href={p.link}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="min-w-0 flex-1 font-medium text-foreground hover:underline hover:underline-offset-4"
-                              >
-                                <span className={isDone ? 'text-muted-foreground' : ''}>{p.key} · {p.name}</span>
-                              </a>
-                              <Badge variant="secondary" className={`shrink-0 font-medium ${ratingBadgeStyle(p.rating)}`}>
-                                {ratingText(p.rating)} {p.rating}
-                              </Badge>
-                              <span className="hidden shrink-0 gap-1 xl:flex">
-                                {(p.tags || []).slice(0, 3).map((t) => (
-                                  <Badge key={t} variant="outline" className="font-normal text-muted-foreground">{t}</Badge>
-                                ))}
-                              </span>
-                            </li>
+                            <ProblemRow key={id} p={p} isDone={isDone} toggleDone={toggleDone} />
                           )
                         })}
                       </ul>
@@ -322,3 +283,52 @@ export function ProblemSetPage() {
     </div>
   )
 }
+
+const ProblemRow = memo(function ProblemRow({ p, isDone, toggleDone }: {
+  p: Problem
+  isDone: boolean
+  toggleDone: (id: string) => void
+}) {
+  const id = problemId(p)
+  return (
+    <li
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a')) return
+        toggleDone(id)
+      }}
+      className="flex cursor-pointer flex-wrap items-center gap-3 border-t border-border px-5 py-3 text-sm transition-colors first:border-t-0 hover:bg-accent/50 sm:flex-nowrap"
+    >
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          toggleDone(id)
+        }}
+        aria-label="标记完成"
+        className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+      >
+        {isDone ? (
+          <CheckCircle2 className="size-4 text-green-500" />
+        ) : (
+          <Circle className="size-4" />
+        )}
+      </button>
+      <a
+        href={p.link}
+        target="_blank"
+        rel="noreferrer"
+        className="min-w-0 flex-1 font-medium text-foreground hover:underline hover:underline-offset-4"
+      >
+        <span className={isDone ? 'text-muted-foreground' : ''}>{p.key} · {p.name}</span>
+      </a>
+      <Badge variant="secondary" className={`shrink-0 font-medium ${ratingBadgeStyle(p.rating)}`}>
+        {ratingText(p.rating)} {p.rating}
+      </Badge>
+      <span className="hidden shrink-0 gap-1 xl:flex">
+        {(p.tags || []).slice(0, 3).map((t) => (
+          <Badge key={t} variant="outline" className="font-normal text-muted-foreground">{t}</Badge>
+        ))}
+      </span>
+    </li>
+  )
+})
