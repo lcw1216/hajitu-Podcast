@@ -40,6 +40,20 @@ module.exports = function archive(app, db, auth, uploads) {
       }),
     )
   })
+  const previewDir = path.join(root, '..', 'previews')
+  const indexFile = path.join(previewDir, 'index.json')
+  const pages = fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, 'utf8')) : {}
+  app.get('/api/archive/:slug/preview/:name', (req, res) => {
+    const { slug, name } = req.params
+    const list = find(slug) && pages[slug]?.[name]
+    if (!Array.isArray(list)) return res.status(404).json({ error: '暂无题面' })
+    res.json(list)
+  })
+  app.get('/api/archive/:slug/pages/:page.webp', (req, res) => {
+    const { slug, page } = req.params
+    if (!find(slug) || !pages[slug]?.statement.includes(Number(page))) return res.sendStatus(404)
+    res.sendFile(path.join(previewDir, slug + '-' + Number(page) + '.webp'), { maxAge: '1h' })
+  })
   app.get('/api/archive/:slug/:paper.pdf', (req, res) => {
     const e = find(req.params.slug)
     const p = req.params.paper

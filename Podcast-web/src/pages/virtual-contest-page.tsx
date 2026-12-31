@@ -15,6 +15,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PaperPreview, paperLink } from '@/components/paper-preview'
 import { OfficialJudge } from '@/components/official-judge'
 import { SiteHeader } from '@/components/site-header'
 import { Card, CardContent } from '@/components/ui/card'
@@ -643,7 +644,7 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
             <Button variant={mobileCode ? 'default' : 'outline'} onClick={() => showCode(true)}>编辑器</Button>
           </div>
           <div className="flex min-h-80 lg:h-[calc(100dvh-19rem)]">
-            <Card className={`min-w-0 flex-1 overflow-y-auto lg:flex-none lg:basis-[var(--split)] ${mobileCode ? 'hidden lg:flex' : ''}`}
+            <Card key={i} className={`min-w-0 flex-1 overflow-y-auto lg:flex-none lg:basis-[var(--split)] ${mobileCode ? 'hidden lg:flex' : ''}`}
               style={{ '--split': split + '%' } as React.CSSProperties}>
               <CardContent className="space-y-5 px-4 sm:px-6">
                 <div className="flex flex-wrap items-center gap-2">
@@ -652,9 +653,9 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
                   </h2>
                   <Badge variant="outline">{p.available === false ? '未提供评测数据' : p.limit + ' ms'}</Badge>
                   {r.slug && <OfficialJudge slug={r.slug} index={i} />}
-                  {p.pdf && <a className="text-sm underline" href={p.pdf} target="_blank" rel="noreferrer">打开 PDF</a>}
+                  {r.slug && <a className="text-sm underline" href={paperLink(r.slug, letter(i))} target="_blank" rel="noreferrer">新窗口查看</a>}
                 </div>
-                {p.pdf ? <iframe key={p.pdf} title={p.title} src={p.pdf + "#toolbar=0&view=FitH"} className="h-[max(22rem,calc(100dvh-27rem))] w-full rounded-lg" /> : <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>}
+                {r.slug ? <PaperPreview key={i} slug={r.slug} name={letter(i)} /> : <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>}
               </CardContent>
             </Card>
             <div role="separator" aria-label="调整题面宽度" aria-orientation="vertical" tabIndex={0}

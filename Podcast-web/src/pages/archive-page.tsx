@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Archive, ArrowLeft, Play, FileText, Code2, Search, Users, Clock3, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PaperPreview, paperLink } from '@/components/paper-preview'
 import { OfficialJudge } from '@/components/official-judge'
 import { SiteHeader } from '@/components/site-header'
 import { Button } from '@/components/ui/button'
@@ -22,7 +23,6 @@ type EventInfo = {
 }
 type Action = { slug: string; index?: number }
 const letter = (i: number) => String.fromCharCode(65 + i)
-const paper = (slug: string, p = 'statement') => '/api/archive/' + slug + '/' + p + '.pdf'
 
 export function ArchivePage() {
   const [route, navigate] = useState(location.hash)
@@ -120,7 +120,7 @@ export function ArchivePage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="ghost" asChild>
-              <a target="_blank" rel="noreferrer" href={paper(e.slug)}>
+              <a target="_blank" rel="noreferrer" href={paperLink(e.slug)}>
                 <FileText />
                 试卷
               </a>
@@ -145,7 +145,7 @@ export function ArchivePage() {
               <div key={i} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-6">
                 <span className="font-mono font-semibold text-muted-foreground">{letter(i)}</span>
                 <a
-                  href={paper(e.slug, letter(i))}
+                  href={paperLink(e.slug, letter(i))}
                   target="_blank"
                   rel="noreferrer"
                   className="min-w-0 flex-1 basis-[calc(100%-2rem)] break-words sm:basis-0 text-sm font-medium hover:underline"
@@ -173,6 +173,13 @@ export function ArchivePage() {
       </Card>
     )
   }
+  const preview = route.match(/^#paper\/(\d{2})\/(statement|[A-Z])$/)
+  if (preview) return (
+    <main className="mx-auto max-w-5xl space-y-3 p-3">
+      <Button variant="outline" asChild><a href={'#contest/' + preview[1]}><ArrowLeft />赛事归档</a></Button>
+      <PaperPreview key={route} slug={preview[1]} name={preview[2]} />
+    </main>
+  )
   return (
     <div className="min-h-screen text-foreground">
       <SiteHeader active="archive" user={user ?? null} />
