@@ -162,7 +162,7 @@ export function ProblemSetPage() {
           </div>
 
           <div className="mb-2 px-2 text-sm font-semibold text-foreground">
-            哈基图的题单（{totalDone}/{totalAll}）
+            训练题单（{totalDone}/{totalAll}）
           </div>
 
           {!data && !loadError && (
