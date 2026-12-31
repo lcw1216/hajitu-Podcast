@@ -25,11 +25,11 @@ import { SrkModel, toMs, type SrkData } from '@/lib/srk'
 import { AuthView } from './groupwork/auth-view'
 
 type Test = { input: string; output: string }
-type Problem = { title: string; statement: string; limit: number; tests: Test[] }
+type Problem = { available?: boolean; pdf?: string; title: string; statement: string; limit: number; tests: Test[] }
 type Config = { name: string; minutes: number; problems: Problem[]; srk?: SrkData }
 type Contest = { id: number; name: string; minutes: number; count: number; teams: number }
 type Session = { id: number; contest: number; start: number; name: string; minutes: number }
-type Run = Session & Config
+type Run = Session & Config & { practice?: number; slug?: string }
 type Job = {
   id: number
   problem: number
@@ -447,7 +447,7 @@ function RunClock({ end, offset, duration }: { end: number; offset: number; dura
   )
 }
 
-function Arena({ id, user }: { id: number; user: User }) {
+export function Arena({ id, user, initial = 0, back = home }: { id: number; user: User; initial?: number; back?: () => void }) {
   const [r, setRun] = useState<Run>()
   const [jobs, setJobs] = useState<Job[]>([])
   const [offset, sync] = useState(0)
@@ -470,7 +470,7 @@ function Arena({ id, user }: { id: number; user: User }) {
     }
   }, [full])
   const [tab, go] = useState(0)
-  const [i, select] = useState(0)
+  const [i, select] = useState(initial)
   const [lang, choose] = useState('cpp')
   const storageKey = 'vp-draft:' + user.id + ':' + id
   const [draft, write] = useState<Record<string, string>>(() => {
@@ -503,7 +503,7 @@ function Arena({ id, user }: { id: number; user: User }) {
   const code = draft[key] || ''
   const running = jobs.some(pending)
   const now = Date.now() + offset
-  const finished = !!r && now >= r.start + r.minutes * 60000
+  const finished = !!r && !r.practice && now >= r.start + r.minutes * 60000
   const load = useCallback(async (signal: AbortSignal) => {
     const d = await api<{ run?: Run; jobs: Job[]; now: number }>(url + (loaded.current ? '?poll=1' : ''), { signal })
       .catch(error => {
@@ -513,11 +513,12 @@ function Arena({ id, user }: { id: number; user: User }) {
     if (signal.aborted) return
     if (d.run) {
       loaded.current = true
+      if (initial >= d.run.problems.length) select(0)
       setRun(d.run)
     }
     sync(d.now - Date.now())
     setJobs(old => JSON.stringify(old) === JSON.stringify(d.jobs) ? old : d.jobs)
-  }, [url, revision])
+  }, [url, revision, initial])
   usePoll(load, running ? 1200 : finished ? 60000 : 12000)
   const model = useMemo(() => {
     if (!r) return
@@ -525,7 +526,7 @@ function Arena({ id, user }: { id: number; user: User }) {
       result: null,
       solutions: jobs
         .filter((j) => j.problem === index && !pending(j) && j.status !== 'SE')
-        .map((j) => ({ result: j.status, time: [j.elapsed, 'ms'] as [number, string] }))
+        .map((j) => ({ result: j.status, time: [r.practice ? 0 : j.elapsed, 'ms'] as [number, string] }))
         .reverse(),
     }))
     return new SrkModel({
@@ -539,7 +540,7 @@ function Arena({ id, user }: { id: number; user: User }) {
   const eventTime = model?.standingsTime(elapsed) ?? 0
   const nextEvent = model?.nextSubmission(elapsed)
   useEffect(() => {
-    if (!r || !model || finished) return
+    if (!r || r.practice || !model || finished) return
     const duration = r.minutes * 60000
     const next = Math.min(duration, nextEvent ?? duration)
     const timer = setTimeout(() => tick(n => n + 1), Math.max(1, r.start + next - Date.now() - offset))
@@ -566,7 +567,7 @@ function Arena({ id, user }: { id: number; user: User }) {
   if (!r || !mine || !model)
     return (
       <div className="space-y-4">
-        <Button onClick={home}><ArrowLeft />大厅</Button>
+        <Button onClick={back}><ArrowLeft />返回</Button>
         {loadFailed
           ? <Button variant="outline" onClick={() => refresh(n => n + 1)}>重试</Button>
           : <div role="status" aria-label="加载中" className="h-64 animate-pulse rounded-xl bg-muted" />}
@@ -589,32 +590,32 @@ function Arena({ id, user }: { id: number; user: User }) {
       toast.success('已复制')
     } catch { toast.error('复制失败') }
   }
-  const left = r.minutes * 60000 - elapsed
+  const left = r.practice ? Infinity : r.minutes * 60000 - elapsed
   const p = r.problems[i]
   return (
     <div className="space-y-4">
       <Card className="gap-2 py-3">
         <CardContent className="space-y-2 px-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" aria-label="返回大厅" onClick={home}>
+            <Button variant="outline" aria-label={back === home ? "返回大厅" : "返回归档"} onClick={back}>
               <ArrowLeft />
             </Button>
             <h1 className="font-semibold">{r.name}</h1>
             <Badge variant="secondary">{user.username}</Badge>
-            <div className="ml-auto flex items-center gap-3 font-mono text-sm">
+            {r.practice ? <Badge className="ml-auto">自由练习</Badge> : <><div className="ml-auto flex items-center gap-3 font-mono text-sm">
               <Trophy className="size-4" />#{mine.rank}/{rows.length}
             </div>
-            <RunClock end={r.start + r.minutes * 60000} duration={r.minutes * 60000} offset={offset} />
+            <RunClock end={r.start + r.minutes * 60000} duration={r.minutes * 60000} offset={offset} /></>}
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            {['题目', '我的提交', '排行榜'].map((v, j) => (
+            {['题目', '我的提交', '排行榜'].slice(0, r.practice ? 2 : 3).map((v, j) => (
               <Button key={v} variant={j === tab ? 'secondary' : 'ghost'} onClick={() => go(j)}>
                 {v}
                 {j === 1 && jobs.length ? ' · ' + jobs.length : ''}
               </Button>
             ))}
             <span className="ml-auto text-sm text-muted-foreground">
-              通过 {mine.solved}/{r.problems.length} · 罚时 {mine.penaltyMin}
+              通过 {mine.solved}/{r.problems.filter(x=>x.available !== false).length}{!r.practice && ' · 罚时 ' + mine.penaltyMin}
             </span>
           </div>
         </CardContent>
@@ -628,7 +629,8 @@ function Arena({ id, user }: { id: number; user: User }) {
                 variant={j === i ? 'default' : 'outline'}
                 size="sm"
                 aria-pressed={i === j}
-                className={`min-w-9 font-mono ${i === j ? 'ring-2 ring-teal-500 ring-offset-1 ring-offset-card' : ''} ${mine.cells[j].solved ? 'bg-emerald-700 text-white hover:bg-emerald-800' : mine.cells[j].tries ? 'bg-rose-700 text-white hover:bg-rose-800' : ''}`}
+                title={_.title + (_.available === false ? ' · 仅题面' : '')}
+                className={`min-w-9 font-mono ${_.available === false ? "opacity-50" : ""} ${i === j ? 'ring-2 ring-teal-500 ring-offset-1 ring-offset-card' : ''} ${mine.cells[j].solved ? 'bg-emerald-700 text-white hover:bg-emerald-800' : mine.cells[j].tries ? 'bg-rose-700 text-white hover:bg-rose-800' : ''}`}
                 onClick={() => select(j)}
               >
                 {letter(j)}
@@ -647,9 +649,10 @@ function Arena({ id, user }: { id: number; user: User }) {
                   <h2 className="text-lg font-semibold">
                     {letter(i)}. {p.title}
                   </h2>
-                  <Badge variant="outline">{p.limit} ms</Badge>
+                  <Badge variant="outline">{p.available === false ? '仅题面' : p.limit + ' ms'}</Badge>
+                  {p.pdf && <a className="text-sm underline" href={p.pdf} target="_blank" rel="noreferrer">打开 PDF</a>}
                 </div>
-                <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>
+                {p.pdf ? <iframe key={p.pdf} title={p.title} src={p.pdf + "#toolbar=0&view=FitH"} className="h-[max(22rem,calc(100dvh-27rem))] w-full rounded-lg" /> : <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>}
               </CardContent>
             </Card>
             <div role="separator" aria-label="调整题面宽度" aria-orientation="vertical" tabIndex={0}
@@ -690,9 +693,9 @@ function Arena({ id, user }: { id: number; user: User }) {
                 <ArenaEditor key={key} code={code} lang={lang} change={value => write({ ...draft, [key]: value })} />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">{new Blob([code]).size} / 65536 B</span>
-                  <Button onClick={submit} disabled={busy || running || !left || !code.trim()}>
+                  <Button onClick={submit} disabled={p.available === false || busy || running || !left || !code.trim()}>
                     <Play />
-                    {!left ? '已结束' : busy || running ? '评测中' : '提交 ' + letter(i)}
+                    {p.available === false ? '仅题面' : !left ? '已结束' : busy || running ? '评测中' : '提交 ' + letter(i)}
                   </Button>
                 </div>
               </CardContent>
@@ -715,7 +718,7 @@ function Arena({ id, user }: { id: number; user: User }) {
                   >
                     {letter(j.problem)}
                   </button>
-                  <span>{clock(j.elapsed)}</span>
+                  <span>{r.practice ? new Date(r.start+j.elapsed).toLocaleString() : clock(j.elapsed)}</span>
                   <span>{languages[j.lang]}</span>
                   <strong className={tone(j.status)}>
                     {j.status}

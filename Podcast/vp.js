@@ -51,7 +51,7 @@ function validate({ name, minutes, problems, srk }) {
   }
 }
 
-module.exports = function installVP(app, db, auth, admin) {
+module.exports = function installVP(app, db, auth, admin, uploads) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS vp_contests(id INTEGER PRIMARY KEY, version INTEGER);
     CREATE TABLE IF NOT EXISTS vp_versions(id INTEGER PRIMARY KEY, name TEXT, minutes INTEGER, count INTEGER, teams INTEGER, data TEXT);
@@ -64,10 +64,13 @@ module.exports = function installVP(app, db, auth, admin) {
     CREATE INDEX IF NOT EXISTS vp_queue ON vp_jobs(status,id);
     UPDATE vp_jobs SET status='Queued' WHERE status='Running';
   `)
+  const archive = require('./archive')(app, db, auth, uploads)
   const sql = (s) => db.prepare(s)
   const error = (res, message, status = 400) => res.status(status).json({ error: message })
   const current = (id) =>
-    sql('SELECT v.* FROM vp_contests c JOIN vp_versions v ON c.version=v.id WHERE c.id=?').get(id)
+    sql(
+      'SELECT v.* FROM vp_contests c JOIN vp_versions v ON c.version=v.id WHERE c.id=? AND c.id NOT IN (SELECT contest FROM vp_archive)',
+    ).get(id)
   function save(req, res) {
     const invalid = validate(req.body || {})
     if (invalid) return error(res, invalid)
@@ -101,9 +104,11 @@ module.exports = function installVP(app, db, auth, admin) {
   app.get('/api/vp', auth, (req, res) => {
     const uid = req.session.userId
     const contests = sql(`SELECT c.id,v.name,v.minutes,v.count,v.teams FROM vp_contests c
-      JOIN vp_versions v ON c.version=v.id ORDER BY c.id DESC`).all()
+      JOIN vp_versions v ON c.version=v.id WHERE c.id NOT IN (SELECT contest FROM vp_archive) ORDER BY c.id DESC`).all()
     const runs = sql(`SELECT r.id,r.contest,r.start,v.name,v.minutes FROM vp_runs r
-      JOIN vp_versions v ON v.id=r.version WHERE uid=? ORDER BY r.id DESC`).all(uid)
+      JOIN vp_versions v ON v.id=r.version WHERE uid=? AND r.id NOT IN (SELECT run FROM vp_practice) ORDER BY r.id DESC`).all(
+      uid,
+    )
     res.json({ contests, runs, now: Date.now() })
   })
   app.post('/api/vp/:id/start', auth, (req, res) => {
@@ -124,7 +129,7 @@ module.exports = function installVP(app, db, auth, admin) {
     })
   })
   const owned = (req) =>
-    sql(`SELECT r.*,v.minutes,v.name,v.count FROM vp_runs r JOIN vp_versions v ON v.id=r.version
+    sql(`SELECT r.*,v.minutes,v.name,v.count, (SELECT slug FROM vp_archive WHERE contest=r.contest) slug, r.id IN (SELECT run FROM vp_practice) practice FROM vp_runs r JOIN vp_versions v ON v.id=r.version
     WHERE r.id=? AND uid=?`).get(req.params.id, req.session.userId)
   app.get('/api/vp/runs/:id', auth, (req, res) => {
     const r = owned(req)
@@ -137,8 +142,16 @@ module.exports = function installVP(app, db, auth, admin) {
       const { problems, srk } = JSON.parse(sql('SELECT data FROM vp_versions WHERE id=?').get(r.version).data)
       result.run = {
         ...r,
-        srk,
-        problems: problems.map(({ title, statement, limit }) => ({ title, statement, limit })),
+        srk: r.slug && !r.practice ? archive.srk(r.slug) : srk,
+        problems: r.slug
+          ? problems.map(({ title, limit, available }, i) => ({
+              title,
+              limit,
+              available,
+              statement: '题面请看pdf',
+              pdf: '/api/archive/' + r.slug + '/' + String.fromCharCode(65 + i) + '.pdf',
+            }))
+          : problems.map(({ title, statement, limit }) => ({ title, statement, limit })),
       }
     }
     res.json(result)
@@ -155,7 +168,7 @@ module.exports = function installVP(app, db, auth, admin) {
     const r = owned(req)
     if (!r) return error(res, '记录不存在', 404)
     const elapsed = Date.now() - r.start
-    if (elapsed >= r.minutes * 60000) return error(res, '比赛已结束', 409)
+    if (!r.practice && elapsed >= r.minutes * 60000) return error(res, '比赛已结束', 409)
     const { problem, lang, code } = req.body || {}
     if (
       !Number.isInteger(problem) ||
@@ -167,7 +180,8 @@ module.exports = function installVP(app, db, auth, admin) {
       Buffer.byteLength(code) > 65536
     )
       return error(res, '题号、语言或代码无效（上限 64 KB）')
-    if (sql('SELECT count(*) n FROM vp_jobs WHERE run=?').get(r.id).n >= 300)
+    if (r.slug && !archive.task(r.slug, problem)) return error(res, '本题仅提供题面', 409)
+    if (!r.practice && sql('SELECT count(*) n FROM vp_jobs WHERE run=?').get(r.id).n >= 300)
       return error(res, '已达本场提交上限', 429)
     const recent = sql(
       'SELECT count(*) n FROM vp_jobs j JOIN vp_runs r ON r.id=j.run WHERE uid=? AND start+elapsed>?',
@@ -190,13 +204,19 @@ module.exports = function installVP(app, db, auth, admin) {
     busy = true
     try {
       for (;;) {
-        const job = sql(`SELECT j.*,v.data FROM vp_jobs j JOIN vp_runs r ON r.id=j.run
+        const job =
+          sql(`SELECT j.*,v.data,(SELECT slug FROM vp_archive WHERE contest=r.contest) slug FROM vp_jobs j JOIN vp_runs r ON r.id=j.run
           JOIN vp_versions v ON v.id=r.version WHERE j.status='Queued' ORDER BY j.id LIMIT 1`).get()
         if (!job) break
         sql("UPDATE vp_jobs SET status='Running' WHERE id=?").run(job.id)
         let result
         try {
-          result = await judge(job.lang, job.code, JSON.parse(job.data).problems[job.problem])
+          result = await judge(
+            job.lang,
+            job.code,
+            JSON.parse(job.data).problems[job.problem],
+            job.slug ? archive.task(job.slug, job.problem) : null,
+          )
         } catch (e) {
           console.error(e)
           result = { status: 'SE' }

@@ -28,12 +28,82 @@ const mounts = [
   'share/zoneinfo',
 ].flatMap((p) => ['--ro-bind-try', '/usr/' + p, '/usr/' + p])
 
+// 04G. Only send the current apple to the contestant, never the case file.
+function snake(input, stdin) {
+  const values = input.toString().trim().split(/\s+/).map(Number)
+  let pos = 1,
+    line = '',
+    n,
+    m,
+    body,
+    apple,
+    done = false,
+    wrong = false
+  function next() {
+    if (!body || body.length === n * m) {
+      if (pos === values.length) {
+        done = true
+        stdin.end()
+        return
+      }
+      const [h, w, x, y] = values.slice(pos, pos + 4)
+      pos += 4
+      n = h
+      m = w
+      body = [(x - 1) * m + y - 1]
+      stdin.write([n, m, x, y].join(' ') + '\n')
+    }
+    const free = []
+    for (let i = 0; i < n * m; i++) if (!body.includes(i)) free.push(i)
+    apple = free[require('node:crypto').randomInt(free.length)]
+    stdin.write(Math.floor(apple / m) + 1 + ' ' + ((apple % m) + 1) + '\n')
+  }
+  function move(s) {
+    if (!s.length || s.length > n * m) return false
+    for (let i = 0; i < s.length; i++) {
+      const op = s[i],
+        x = body[0]
+      if (!'UDLR'.includes(op) || (op === 'L' && x % m === 0) || (op === 'R' && x % m === m - 1)) return false
+      const y = x + { U: -m, D: m, L: -1, R: 1 }[op]
+      if (y < 0 || y >= n * m || (y === apple) !== (i === s.length - 1)) return false
+      if (y !== apple) body.pop()
+      if (body.includes(y)) return false
+      body.unshift(y)
+    }
+    return true
+  }
+  stdin.write(values[0] + '\n')
+  next()
+  return {
+    feed(chunk) {
+      if (wrong) return
+      for (const ch of chunk.toString('latin1')) {
+        if (done || line.length > n * m + 1 || (ch === '\n' && !move(line.replace(/\r$/, '')))) {
+          wrong = true
+          if (!done) stdin.end()
+          return
+        }
+        if (ch === '\n') {
+          line = ''
+          next()
+        } else line += ch
+      }
+    },
+    verdict: (status) => (wrong || (status === 'AC' && !done) ? 'WA' : status),
+  }
+}
+
 // Each compiler and each test gets its own user, namespaces and disposable filesystem.
-async function sandbox(command, payload, input, limit, compile) {
+async function sandbox(command, payload, input, limit, compile, options = {}) {
   const dir = await fs.mkdtemp('/run/vpoj-')
   try {
     await fs.writeFile(dir + '/payload', payload, { mode: 0o644 })
     await fs.chmod(dir + '/payload', 0o444)
+    const files = Object.keys(options.files || {})
+    for (const file of files) {
+      await fs.writeFile(dir + '/' + file, options.files[file])
+      await fs.chmod(dir + '/' + file, 0o444)
+    }
     await fs.chmod(dir, 0o711)
     const props = [
       'DynamicUser=yes',
@@ -73,6 +143,7 @@ async function sandbox(command, payload, input, limit, compile) {
       'LANG',
       'C.UTF-8',
       ...mounts,
+      ...files.flatMap((file) => ['--ro-bind', dir + '/' + file, '/' + file]),
       '--ro-bind',
       '/etc/alternatives',
       '/etc/alternatives',
@@ -114,11 +185,14 @@ async function sandbox(command, payload, input, limit, compile) {
         errorBytes = 0
       child.on('error', reject)
       child.stdin.on('error', () => {})
-      child.stdin.end(input)
+      const game = options.interactive && snake(input, child.stdin)
+      if (!game) child.stdin.end(input)
       child.stdout.on('data', (data) => {
         bytes += data.length
-        if (bytes <= (compile ? 8388608 : 1048576)) chunks.push(data)
-        else child.stdout.destroy()
+        if (bytes <= (compile ? 8388608 : options.cap || 1048576)) {
+          chunks.push(data)
+          if (game) game.feed(data)
+        } else child.stdout.destroy()
       })
       child.stderr.on('data', (data) => {
         errorBytes += data.length
@@ -140,7 +214,7 @@ async function sandbox(command, payload, input, limit, compile) {
                   : compile
                     ? 'CE'
                     : 'RE'
-        resolve({ status, ms, out, err })
+        resolve({ status: game ? game.verdict(status) : status, ms, out, err })
       })
     })
   } finally {
@@ -149,7 +223,7 @@ async function sandbox(command, payload, input, limit, compile) {
 }
 
 const normalize = (s) => s.trim().replace(/\s+/g, ' ')
-module.exports = async function judge(lang, code, problem) {
+module.exports = async function judge(lang, code, problem, task) {
   const [build, run] = commands[lang]
   const artifact = await sandbox(build, code, '', 15000, true)
   if (artifact.status !== 'AC') {
@@ -157,6 +231,35 @@ module.exports = async function judge(lang, code, problem) {
     return { status: artifact.status, detail: artifact.status === 'CE' ? artifact.err : '' }
   }
   let ms = 0
+  if (task) {
+    const interactive = task.checker === '04G'
+    if (!/^(exact|\d{2}[A-Z])$/.test(task.checker) || !task.cases) throw Error('Invalid archive')
+    const checker = interactive ? null : await fs.readFile(task.root + '/check')
+    for (let i = 0; i < task.cases; i++) {
+      const file = task.dir + '/' + i
+      const input = await fs.readFile(file + '.in')
+      const result = await sandbox(run, artifact.out, input, problem.limit, false, {
+        interactive,
+        cap: interactive ? 1048576 : 48 * 1048576,
+      })
+      ms = Math.max(ms, result.ms)
+      if (result.status !== 'AC') return { status: result.status, ms, failed: i + 1 }
+      if (interactive) continue
+      const answer = await fs.readFile(file + '.out')
+      const checked = await sandbox(
+        'cp /payload check && chmod 700 check && exec ./check ' + task.checker + ' /input /output /answer',
+        checker,
+        '',
+        15000,
+        false,
+        { files: { input, output: result.out, answer } },
+      )
+      const verdict = checked.out.toString().trim()
+      if (checked.status !== 'AC' || verdict !== 'AC')
+        return { status: verdict.startsWith('WA:') ? 'WA' : 'SE', ms, failed: i + 1 }
+    }
+    return { status: 'AC', ms }
+  }
   for (const [i, test] of problem.tests.entries()) {
     const result = await sandbox(run, artifact.out, test.input, problem.limit, false)
     ms = Math.max(ms, result.ms)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Moon, Sun, Box, Menu, BookOpen, Users, Trophy, House, Settings } from 'lucide-react'
+import { Moon, Sun, Box, Menu, BookOpen, Users, Trophy, Archive, House, Settings } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { api, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -11,10 +11,11 @@ const links = [
   ['problems', 'probelm-set.html', '题目集', BookOpen],
   ['acm', 'acm-groupwork.html', '组队训练', Users],
   ['virtual', 'virtual-contest.html', '虚拟竞赛', Trophy],
+  ['archive', 'archive.html', '赛事归档', Archive],
 ] as const
 
 interface Props {
-  active: 'home' | 'problems' | 'acm' | 'virtual'
+  active: 'home' | 'problems' | 'acm' | 'virtual' | 'archive'
   user?: User | null
 }
 

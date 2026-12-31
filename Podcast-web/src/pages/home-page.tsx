@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LogIn, BookOpen, Users, Trophy } from 'lucide-react'
+import { LogIn, BookOpen, Users, Trophy, Archive } from 'lucide-react'
 import { api, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,11 +65,12 @@ export function HomePage() {
             XCPC 训练工具
           </h1>
 
-          <nav className="flex flex-col gap-3 sm:flex-row">
+          <nav className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
             {([
               ['probelm-set.html', '题目集', BookOpen],
               ['acm-groupwork.html', '组队训练', Users],
               ['virtual-contest.html', '虚拟竞赛', Trophy],
+              ['archive.html', '赛事归档', Archive],
             ] as const).map(([href, label, Icon]) => (
               <a key={href} href={href} data-site-link
                 className="flex h-12 min-w-48 items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-zinc-950/70 px-6 text-sm font-medium text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-white hover:text-zinc-950 sm:min-w-36">

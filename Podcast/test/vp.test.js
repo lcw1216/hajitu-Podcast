@@ -10,7 +10,14 @@ const root = path.resolve(__dirname, '..')
 
 test('VP ownership, versioning, judge and expiry', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-test-'))
-  for (const f of ['server.js', 'vp.js', 'judge.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f))
+  for (const f of ['server.js', 'vp.js', 'judge.js', 'archive.js']) fs.copyFileSync(path.join(root, f), path.join(dir, f))
+  const archive = path.join(dir, 'uploads', 'archive')
+  fs.mkdirSync(path.join(archive, '01'), { recursive: true })
+  fs.writeFileSync(path.join(archive, 'index.json'), JSON.stringify([{
+    slug: '01', name: 'Archive', minutes: 300, teams: 1,
+    problems: [{ title: 'A', available: false }, { title: 'B', available: true, cases: 2, checker: 'exact', limit: 2000 }],
+  }]))
+  fs.writeFileSync(path.join(archive, '01', 'srk.json'), JSON.stringify({ rows: [{ user: { name: 'team' } }] }))
   const port = process.env.VP_TEST_PORT || 31961
   const proc = spawn(process.execPath, ['server.js'], {
     cwd: dir,
@@ -131,4 +138,36 @@ test('VP ownership, versioning, judge and expiry', async (t) => {
   await user(base, { problem: 0, lang: 'cpp', code: 'x' }, 409)
   assert.equal((await user('vp/1/start', {})).id, 2)
   assert.equal((await user('vp/runs/2')).run.problems[0].statement, '题面请看pdf')
+  const start = practice => user('archive/01/start', {practice})
+  const practice = await start(true)
+  const timed = await start(false)
+  assert.notEqual(practice.id, timed.id)
+  assert.deepEqual(await start(true), practice)
+  assert.deepEqual(await start(false), timed)
+  const practicePath = 'vp/runs/' + practice.id
+  const session = (await user(practicePath)).run
+  assert.equal(session.srk, undefined)
+  assert.equal(session.problems[1].checker, undefined)
+  assert.equal((await user('vp/runs/' + timed.id)).run.srk.rows.length, 1)
+  assert.equal((await user('archive'))[0].active, timed.id)
+  assert.ok(!(await user('vp')).runs.some(r => r.id === practice.id))
+  await admin(practicePath, undefined, 404)
+  await user(practicePath, {problem:0,lang:'cpp',code:'x'},409)
+  await user('vp/' + session.contest + '/start', {},404)
+  if (process.env.VP_ARCHIVE_CHECK) {
+    fs.copyFileSync(process.env.VP_ARCHIVE_CHECK, path.join(archive,'check'))
+    const cases = path.join(archive,'01','B')
+    fs.mkdirSync(cases)
+    for(const n of [0,1]){
+      fs.writeFileSync(path.join(cases,n+'.in'),String(n))
+      fs.writeFileSync(path.join(cases,n+'.out'),String(n+1))
+    }
+    await user(practicePath,{problem:1,lang:'python',code:'print(int(input())+1)'},202)
+    for(let i=0;i<100;i++){
+      await new Promise(resolve=>setTimeout(resolve,200))
+      if((await user('archive'))[0].problems[1].solved) break
+    }
+    assert.ok((await user('archive'))[0].problems[1].solved)
+    assert.deepEqual((await user('vp/runs/'+timed.id)).jobs,[])
+  }
 })

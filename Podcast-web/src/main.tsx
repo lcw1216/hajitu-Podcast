@@ -8,6 +8,7 @@ const routes = {
   'index.html': ['xcpc训练工具', () => import('@/pages/home-page').then(m => m.HomePage)],
   'probelm-set.html': ['题目集', () => import('@/pages/problem-set-page').then(m => m.ProblemSetPage)],
   'acm-groupwork.html': ['ACM-GroupWork', () => import('@/pages/groupwork/group-work-page').then(m => m.GroupWorkPage)],
+  'archive.html': ['赛事归档', () => import('@/pages/archive-page').then(m => m.ArchivePage)],
   'virtual-contest.html': ['虚拟竞赛', () => import('@/pages/virtual-contest-page').then(m => m.VirtualContestPage)],
   'admin.html': ['管理员后台', () => import('@/pages/admin-page').then(m => m.AdminPage)],
 } as const
