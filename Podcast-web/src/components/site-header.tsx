@@ -5,7 +5,7 @@ import { api, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 
 interface Props {
-  active: 'home' | 'problems' | 'acm'
+  active: 'home' | 'problems' | 'acm' | 'virtual'
   user?: User | null
 }
 
@@ -73,6 +73,16 @@ export function SiteHeader({ active, user }: Props) {
               }`}
             >
               ACM-GroupWork
+            </a>
+            <a
+              href="virtual-contest.html"
+              className={`inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors sm:text-[13px] ${
+                active === 'virtual'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              }`}
+            >
+              虚拟竞赛
             </a>
           </nav>
         </div>
