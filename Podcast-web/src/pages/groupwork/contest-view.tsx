@@ -225,26 +225,26 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
       </div>
 
       <Card className="mb-6 py-4 shadow-sm">
-        <CardContent className="flex flex-wrap items-center gap-x-8 gap-y-3 px-5">
-          <div className="flex items-baseline gap-2 text-sm">
+        <CardContent className="grid grid-cols-3 items-center gap-4 px-4 lg:grid-cols-[1fr_1fr_1fr_3fr_auto]">
+          <div className="flex flex-col gap-1 text-sm">
             <span className="text-xs text-muted-foreground">已过题</span>
-            <span className="font-mono font-semibold text-green-600 dark:text-green-400">
+            <span className="font-mono text-lg font-semibold text-green-600 dark:text-green-400">
               {scoreboard ? scoreboard.solvedCount : 0} / {scoreboard ? scoreboard.totalProblems : problemCount}
             </span>
           </div>
-          <div className="flex items-baseline gap-2 text-sm">
+          <div className="flex flex-col gap-1 text-sm">
             <span className="text-xs text-muted-foreground">总罚时</span>
-            <span className="font-mono font-semibold text-amber-600 dark:text-amber-400">
+            <span className="font-mono text-lg font-semibold text-amber-600 dark:text-amber-400">
               {formatPenalty(scoreboard?.totalPenalty || 0)}
             </span>
           </div>
-          <div className="flex items-baseline gap-2 text-sm">
+          <div className="flex flex-col gap-1 text-sm">
             <span className="text-xs text-muted-foreground">提交记录</span>
-            <span className="font-mono font-semibold">{records.length} 条</span>
+            <span className="font-mono text-lg font-semibold">{records.length} 条</span>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="text-xs text-muted-foreground">比赛计时</span>
-            <span className="flex items-center gap-1.5 font-mono text-sm font-medium">
+          <div className="col-span-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm lg:col-span-1 lg:border-t-0 lg:pt-0">
+            <span className="text-xs text-muted-foreground">{phase === 'running' ? '剩余时间' : '比赛计时'}</span>
+            <span className="flex flex-wrap items-center gap-2 font-mono text-sm font-medium">
               <Clock className="size-3.5 text-muted-foreground" />
               <ContestTimer scoreboard={scoreboard} durationSeconds={durationSeconds} />
             </span>
@@ -252,8 +252,8 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
               <Button size="sm" onClick={startContest}>开始比赛</Button>
             )}
           </div>
-          <div className="ml-auto">
-            <Button size="sm" variant="outline" onClick={() => onNavigate(`contest/${contestId}/board`)}>
+          <div className="col-span-3 lg:col-span-1">
+            <Button className="w-full" size="sm" variant="outline" onClick={() => onNavigate(`contest/${contestId}/board`)}>
               <Trophy className="size-3.5" /> 排行榜
             </Button>
           </div>
@@ -300,21 +300,21 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
                   key={p}
                   type="button"
                   onClick={() => onNavigate(`contest/${contestId}/problem/${p}`)}
-                  className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border bg-card p-3 transition-colors hover:bg-accent/60 ${
+                  className={`flex flex-col items-center justify-center gap-1.5 min-h-24 rounded-xl border p-3 transition-colors ${
                     solved
-                      ? 'border-green-500/30 bg-green-500/[0.06] hover:bg-green-500/10'
+                      ? 'border-emerald-500/40 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950 dark:hover:bg-emerald-900'
                       : attempted
-                        ? 'border-red-500/30'
-                        : 'border-border'
+                        ? 'border-rose-500/40 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950 dark:hover:bg-rose-900'
+                        : 'border-border bg-card hover:border-teal-500/70 hover:bg-accent'
                   }`}
                 >
                   <span className={`font-mono text-xl font-semibold ${solved ? 'text-green-600 dark:text-green-400' : attempted ? 'text-red-500' : 'text-foreground'}`}>
                     {p}
                   </span>
                   {solved ? (
-                    <StatusBadge status="AC" />
+                    <StatusBadge status="AC" label={`AC ×${info?.attempts || 1}`} />
                   ) : info?.status ? (
-                    <StatusBadge status={info.status} label={info.status + (info.attempts > 1 ? ` ×${info.attempts}` : '')} />
+                    <StatusBadge status={info.status} label={info.status + ` ×${info.attempts}`} />
                   ) : (
                     <StatusBadge status="" label="未提交" />
                   )}
@@ -332,7 +332,7 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
 
         <div className="w-full shrink-0 lg:w-80">
           <h2 className="mb-3 border-b border-border pb-2 text-sm font-medium text-muted-foreground">更新动态</h2>
-          <Card className="max-h-[28rem] overflow-y-auto py-0 shadow-sm">
+          <Card className="max-h-72 lg:max-h-[22rem] overflow-y-auto py-0 shadow-sm">
             <CardContent className="px-0 py-0">
               {activities.length === 0 ? (
                 <div className="py-8 text-center text-sm text-muted-foreground">暂无动态</div>
@@ -375,11 +375,14 @@ export function ContestView({ contestId, currentUser, viewingUser, onViewingUser
               <div className="py-10 text-center text-sm text-muted-foreground">暂无提交记录</div>
             ) : (
               <ul>
+                <li className="sticky top-0 z-10 hidden grid-cols-[5.2rem_2.8rem_4rem_minmax(0,1fr)_auto] gap-3 border-b bg-card px-4 py-3 text-xs text-muted-foreground sm:grid">
+                  <span>时间</span><span>题目</span><span>结果</span><span>计分 · 提交人</span><span>操作</span>
+                </li>
                 {[...records].reverse().map((r) => (
                   <li
                     key={r.id}
                     onClick={() => openRecord(r)}
-                    className="grid cursor-pointer grid-cols-[4.8rem_2.5rem_auto] items-center gap-2 border-b border-border px-4 py-2.5 text-xs transition-colors last:border-b-0 hover:bg-accent/30 sm:grid-cols-[5.2rem_2.8rem_auto_minmax(0,1fr)_auto] sm:gap-3"
+                    className="grid cursor-pointer grid-cols-[4.8rem_2.5rem_auto] items-center gap-2 border-b border-border px-4 py-2.5 text-xs transition-colors last:border-b-0 hover:bg-accent/30 sm:grid-cols-[5.2rem_2.8rem_4rem_minmax(0,1fr)_auto] sm:gap-3"
                   >
                     <span className="font-mono text-muted-foreground">{formatRecordTime(r.created_at)}</span>
                     <span className="font-mono font-semibold text-foreground">{r.problem}题</span>
@@ -528,11 +531,12 @@ function ContestTimer({ scoreboard, durationSeconds }: { scoreboard: Scoreboard 
     return () => clearInterval(id)
   }, [phase])
 
-  let timerText = '未开始'
+  let timerText: React.ReactNode = '未开始'
   if (phase === 'ended' || (phase === 'running' && remainingSeconds <= 0)) {
     timerText = `已结束（${(scoreboard?.durationMinutes || 300) / 60} 小时）`
   } else if (phase === 'running') {
-    timerText = `剩余 ${formatClock(remainingSeconds)} / 已用 ${formatClock(durationSeconds - remainingSeconds)}`
+    timerText = <><strong className="text-xl tabular-nums text-teal-700 dark:text-teal-300">{formatClock(remainingSeconds)}</strong>
+      <span className="text-xs text-muted-foreground">已用 {formatClock(durationSeconds - remainingSeconds)}</span></>
   }
 
   return <>{timerText}</>

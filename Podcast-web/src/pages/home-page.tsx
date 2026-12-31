@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LogIn } from 'lucide-react'
+import { LogIn, BookOpen, Users, Trophy } from 'lucide-react'
 import { api, type User } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,11 +60,23 @@ export function HomePage() {
     <div className="min-h-screen text-foreground">
       <SiteHeader active="home" user={user} />
       <main className="mx-auto max-w-[68rem] px-4 pt-16 sm:px-6">
-        <section className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center gap-8 text-center">
-          <h1 className="text-6xl font-bold tracking-[-0.04em] text-foreground sm:text-9xl">
-            xcpc训练工具
+        <section className="home-hero flex min-h-[calc(100svh-6rem)] flex-col items-center justify-center gap-8 text-center">
+          <h1 className="whitespace-nowrap text-[clamp(2rem,9vw,5.5rem)] leading-tight font-bold tracking-tight text-white drop-shadow-lg">
+            XCPC 训练工具
           </h1>
 
+          <nav className="flex flex-col gap-3 sm:flex-row">
+            {([
+              ['probelm-set.html', '题目集', BookOpen],
+              ['acm-groupwork.html', '组队训练', Users],
+              ['virtual-contest.html', '虚拟竞赛', Trophy],
+            ] as const).map(([href, label, Icon]) => (
+              <a key={href} href={href} data-site-link
+                className="flex h-12 min-w-48 items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-zinc-950/70 px-6 text-sm font-medium text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-white hover:text-zinc-950 sm:min-w-36">
+                <Icon className="size-4" />{label}
+              </a>
+            ))}
+          </nav>
           {checked && !user && (
             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
               <Button size="lg" className="rounded-full px-6" onClick={() => { setError(''); setOpen(true) }}>

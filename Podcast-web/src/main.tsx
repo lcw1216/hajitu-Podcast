@@ -28,7 +28,7 @@ function current(): Page {
 }
 
 function navTarget(event: Event) {
-  const link = event.target instanceof Element ? event.target.closest('header a') : null
+  const link = event.target instanceof Element ? event.target.closest('header a, a[data-site-link]') : null
   if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute('download')) return
   const file = link.getAttribute('href')
   if (!isPage(file) || file === 'admin.html' || current() === 'admin.html') return

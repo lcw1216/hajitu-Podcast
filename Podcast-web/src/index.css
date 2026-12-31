@@ -25,11 +25,11 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
+  --background: #09090b;
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
+  --card: #18181b;
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
+  --popover: #18181b;
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.985 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -40,7 +40,7 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --border: #39393f;
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
 }
@@ -79,7 +79,8 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    background-image: url('./assets/bg-dark.jpg');
+    --veil: rgb(250 250 252 / 94%);
+    background-image: linear-gradient(var(--veil), var(--veil)), url('./assets/bg-dark.jpg');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -103,3 +104,25 @@
 :root:not(.dark) .tok-num { color: #b76b01; }
 :root:not(.dark) .tok-com { color: #a0a1a7; }
 :root:not(.dark) .tok-pre { color: #e45649; }
+
+.dark body { --veil: rgb(9 9 11 / 85%); }
+body:has(.home-hero) { --veil: rgb(9 9 11 / 34%); }
+.drawer[data-slot="dialog-content"] {
+  inset: 0 auto 0 0;
+  translate: none;
+  width: min(88vw, 21rem);
+  max-width: none;
+  height: 100dvh;
+  align-content: start;
+  overflow-y: auto;
+  border-radius: 0;
+  padding: 1.25rem;
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled), a { transition-duration: 150ms; }
+  button:not(:disabled):active { scale: .985; }
+}
+@layer base {
+  button:not(:disabled) { cursor: pointer; }
+}

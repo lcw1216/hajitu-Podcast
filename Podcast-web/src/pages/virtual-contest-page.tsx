@@ -1,7 +1,8 @@
+import { ArenaEditor } from '@/components/arena-editor'
 import { usePoll } from '@/lib/use-poll'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft,
+  ArrowLeft, Copy, Maximize2, Minimize2, GripVertical,
   Clock3,
   Code2,
   Pencil,
@@ -75,7 +76,7 @@ export function VirtualContestPage() {
   return (
     <div className="min-h-screen text-foreground">
       <SiteHeader active="virtual" user={user ?? null} />
-      <main className="mx-auto max-w-6xl px-4 pt-24 pb-12 sm:px-6" key={route}>
+      <main className={page === 'run' ? 'mx-auto max-w-[112rem] px-3 pt-20 pb-4 sm:px-5' : 'mx-auto max-w-6xl px-4 pt-24 pb-12 sm:px-6'} key={route}>
         {user === undefined ? null : !user ? (
           <AuthView onSuccess={setUser} />
         ) : page === 'edit' && user.is_admin ? (
@@ -307,7 +308,7 @@ function Editor({ id }: { id: number }) {
         </div>
         <div className="flex flex-wrap gap-2 border-t pt-4">
           {c.problems.map((_, j) => (
-            <Button key={j} variant={j === i ? 'default' : 'outline'} onClick={() => select(j)}>
+            <Button key={j} variant={j === i ? 'default' : 'outline'} onClick={e => { select(j); e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }}>
               {letter(j)}
             </Button>
           ))}
@@ -454,6 +455,20 @@ function Arena({ id, user }: { id: number; user: User }) {
   const [, tick] = useState(0)
   const loaded = useRef(false)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [mobileCode, showCode] = useState(false)
+  const [full, expand] = useState(false)
+  const [split, resize] = useState(46)
+  useEffect(() => {
+    if (!full) return
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') expand(false) }
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.body.style.overflow = previous
+      document.removeEventListener('keydown', escape)
+    }
+  }, [full])
   const [tab, go] = useState(0)
   const [i, select] = useState(0)
   const [lang, choose] = useState('cpp')
@@ -540,6 +555,7 @@ function Arena({ id, user }: { id: number; user: User }) {
     try {
       await api(url, { method: 'POST', body: { problem: i, lang, code } })
       refresh(n => n + 1)
+      expand(false)
       go(1)
     } catch (e) {
       report(e as Error)
@@ -556,12 +572,29 @@ function Arena({ id, user }: { id: number; user: User }) {
           : <div role="status" aria-label="加载中" className="h-64 animate-pulse rounded-xl bg-muted" />}
       </div>
     )
+  async function copyCode() {
+    try {
+      if (navigator.clipboard) await navigator.clipboard.writeText(code)
+      else {
+        const field = document.createElement('textarea')
+        field.value = code
+        field.style.position = 'fixed'
+        field.style.opacity = '0'
+        document.body.appendChild(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) throw Error()
+        } finally { field.remove() }
+      }
+      toast.success('已复制')
+    } catch { toast.error('复制失败') }
+  }
   const left = r.minutes * 60000 - elapsed
   const p = r.problems[i]
   return (
     <div className="space-y-4">
-      <Card className="gap-4 py-4">
-        <CardContent className="space-y-4">
+      <Card className="gap-2 py-3">
+        <CardContent className="space-y-2 px-4">
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" aria-label="返回大厅" onClick={home}>
               <ArrowLeft />
@@ -587,72 +620,84 @@ function Arena({ id, user }: { id: number; user: User }) {
         </CardContent>
       </Card>
       {tab === 0 ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="min-w-0">
-            <CardContent className="space-y-5">
-              <div className="flex flex-wrap gap-2">
-                {r.problems.map((_, j) => (
-                  <Button
-                    key={j}
-                    variant={j === i ? 'default' : 'outline'}
-                    className={mine.cells[j].solved ? 'bg-emerald-600 text-white hover:bg-emerald-700' : ''}
-                    onClick={() => select(j)}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border bg-card p-2">
+            {r.problems.map((_, j) => (
+              <Button
+                key={j}
+                variant={j === i ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={i === j}
+                className={`min-w-9 font-mono ${i === j ? 'ring-2 ring-teal-500 ring-offset-1 ring-offset-card' : ''} ${mine.cells[j].solved ? 'bg-emerald-700 text-white hover:bg-emerald-800' : mine.cells[j].tries ? 'bg-rose-700 text-white hover:bg-rose-800' : ''}`}
+                onClick={() => select(j)}
+              >
+                {letter(j)}
+              </Button>
+            ))}
+          </div>
+          <div className="flex gap-2 lg:hidden">
+            <Button variant={mobileCode ? 'outline' : 'default'} onClick={() => showCode(false)}>题面</Button>
+            <Button variant={mobileCode ? 'default' : 'outline'} onClick={() => showCode(true)}>编辑器</Button>
+          </div>
+          <div className="flex min-h-80 lg:h-[calc(100dvh-19rem)]">
+            <Card className={`min-w-0 flex-1 overflow-y-auto lg:flex-none lg:basis-[var(--split)] ${mobileCode ? 'hidden lg:flex' : ''}`}
+              style={{ '--split': split + '%' } as React.CSSProperties}>
+              <CardContent className="space-y-5 px-4 sm:px-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold">
+                    {letter(i)}. {p.title}
+                  </h2>
+                  <Badge variant="outline">{p.limit} ms</Badge>
+                </div>
+                <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>
+              </CardContent>
+            </Card>
+            <div role="separator" aria-label="调整题面宽度" aria-orientation="vertical" tabIndex={0}
+              aria-valuemin={28} aria-valuemax={65} aria-valuenow={split}
+              className="hidden w-5 touch-none cursor-col-resize items-center justify-center text-muted-foreground hover:text-teal-500 lg:flex"
+              onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+              onPointerMove={e => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                const rect = e.currentTarget.parentElement!.getBoundingClientRect()
+                resize(Math.max(28, Math.min(65, Math.round(100 * (e.clientX - rect.left) / rect.width))))
+              }}
+              onKeyDown={e => {
+                if (e.key === 'ArrowLeft') resize(Math.max(28, split - 2))
+                if (e.key === 'ArrowRight') resize(Math.min(65, split + 2))
+              }}><GripVertical className="size-4" /></div>
+            <Card className={full ? 'fixed inset-0 z-[60] rounded-none py-3' : `min-w-0 flex-1 py-3 max-lg:h-[65dvh] ${mobileCode ? '' : 'hidden lg:flex'}`}>
+              <CardContent className="flex min-h-0 flex-1 flex-col gap-3 px-3">
+                <div className="flex items-center gap-2">
+                  <Code2 className="size-5" />
+                  <span className="hidden 2xl:inline">提交代码</span>
+                  <select
+                    aria-label="语言"
+                    className="ml-auto min-w-0 rounded-md border bg-card p-2 text-sm"
+                    value={lang}
+                    onChange={(e) => choose(e.target.value)}
                   >
-                    {letter(j)}
+                    {Object.entries(languages).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <Button size="icon-sm" variant="ghost" aria-label="复制代码" disabled={!code} onClick={copyCode}><Copy /></Button>
+                  <Button size="icon-sm" variant="ghost" aria-label={full ? '退出全屏' : '全屏'} onClick={() => expand(!full)}>
+                    {full ? <Minimize2 /> : <Maximize2 />}
                   </Button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">
-                  {letter(i)}. {p.title}
-                </h2>
-                <Badge variant="outline">{p.limit} ms</Badge>
-              </div>
-              <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>
-            </CardContent>
-          </Card>
-          <Card className="min-w-0">
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-2">
-                <Code2 className="size-5" />
-                提交代码
-                <select
-                  aria-label="语言"
-                  className="ml-auto rounded-md border bg-card p-2 text-sm"
-                  value={lang}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  {Object.entries(languages).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <textarea
-                aria-label="代码"
-                className={area + ' min-h-80 bg-muted/40 leading-6'}
-                spellCheck={false}
-                value={code}
-                onChange={(e) => write({ ...draft, [key]: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Tab') {
-                    e.preventDefault()
-                    const el = e.currentTarget
-                    el.setRangeText('    ', el.selectionStart, el.selectionEnd, 'end')
-                    write({ ...draft, [key]: el.value })
-                  }
-                }}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">{new Blob([code]).size} / 65536 B</span>
-                <Button onClick={submit} disabled={busy || running || !left || !code.trim()}>
-                  <Play />
-                  {!left ? '已结束' : busy || running ? '评测中' : '提交 ' + letter(i)}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                </div>
+                <ArenaEditor key={key} code={code} lang={lang} change={value => write({ ...draft, [key]: value })} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">{new Blob([code]).size} / 65536 B</span>
+                  <Button onClick={submit} disabled={busy || running || !left || !code.trim()}>
+                    <Play />
+                    {!left ? '已结束' : busy || running ? '评测中' : '提交 ' + letter(i)}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       ) : tab === 1 ? (
         <Card>
