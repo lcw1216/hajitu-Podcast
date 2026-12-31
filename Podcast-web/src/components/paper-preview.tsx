@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 
-export const paperLink = (slug: string, name = 'statement') => 'archive.html#paper/' + slug + '/' + name
+export const paperLink = (slug: string, name = 'statement') => '/api/archive/' + slug + '/read/' + name
 
 export function PaperPreview({ slug, name }: { slug: string; name: string }) {
   const [pages, setPages] = useState<number[]>([])

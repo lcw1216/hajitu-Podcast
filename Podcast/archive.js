@@ -54,11 +54,31 @@ module.exports = function archive(app, db, auth, uploads) {
     if (!find(slug) || !pages[slug]?.statement.includes(Number(page))) return res.sendStatus(404)
     res.sendFile(path.join(previewDir, slug + '-' + Number(page) + '.webp'), { maxAge: '1h' })
   })
+  // A script-free reader also works inside older cached VP pages.
+  app.get('/api/archive/:slug/read/:name', (req, res) => {
+    const { slug, name } = req.params
+    const list = find(slug) && pages[slug]?.[name]
+    if (!Array.isArray(list)) return res.sendStatus(404)
+    const images = list.map((page, i) =>
+      `<img src="../pages/${page}.webp" alt="第 ${i + 1} 页" loading="${i ? 'lazy' : 'eager'}">`
+    )
+    res.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'")
+    res.send(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>赛事归档 · ${name === 'statement' ? '试卷' : name + ' 题'}</title>
+      <style>body{margin:0;background:#27272a}img{display:block;width:100%;max-width:1100px;margin:0 auto 8px}</style>
+      <main>${images.join('')}</main></html>`)
+  })
   app.get('/api/archive/:slug/:paper.pdf', (req, res) => {
     const e = find(req.params.slug)
     const p = req.params.paper
     if (!e || !(p === 'statement' || (/^[A-Z]$/.test(p) && e.problems[p.charCodeAt(0) - 65])))
       return res.sendStatus(404)
+    res.vary('Accept').vary('Sec-Fetch-Dest')
+    const browser = ['document', 'iframe', 'embed', 'object'].includes(req.get('Sec-Fetch-Dest')) ||
+      req.get('Accept')?.includes('text/html')
+    if (browser && pages[e.slug]?.[p] && req.query.download !== '1')
+      return res.redirect(302, '/api/archive/' + e.slug + '/read/' + p)
     res.sendFile(path.join(root, e.slug, p + '.pdf'))
   })
   app.post('/api/archive/:slug/start', auth, (req, res) => {
