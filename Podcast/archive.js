@@ -31,7 +31,8 @@ module.exports = function archive(app, db, auth, uploads) {
         return {
           ...e,
           active: contest && active.get(uid, contest, 0, 0, Date.now())?.id,
-          problems: e.problems.map(({ title, available }, i) => ({
+          problems: e.problems.map(({ title, available, qojId }, i) => ({
+            qojId,
             title,
             available,
             solved: solved.has(i),

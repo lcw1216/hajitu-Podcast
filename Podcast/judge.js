@@ -1,3 +1,4 @@
+const { PassThrough } = require('node:stream')
 const { spawn } = require('node:child_process')
 const fs = require('node:fs/promises')
 const { performance } = require('node:perf_hooks')
@@ -186,7 +187,11 @@ async function sandbox(command, payload, input, limit, compile, options = {}) {
       child.on('error', reject)
       child.stdin.on('error', () => {})
       const game = options.interactive && snake(input, child.stdin)
-      if (!game) child.stdin.end(input)
+      if (options.channel) {
+        options.channel.from.pipe(child.stdin)
+        child.stdout.pipe(options.channel.to)
+        child.stdout.on('close', () => options.channel.to.end())
+      } else if (!game) child.stdin.end(input)
       child.stdout.on('data', (data) => {
         bytes += data.length
         if (bytes <= (compile ? 8388608 : options.cap || 1048576)) {
@@ -222,6 +227,40 @@ async function sandbox(command, payload, input, limit, compile, options = {}) {
   }
 }
 
+// Keep the jury and contestant in separate sandboxes. Only their protocol streams cross.
+async function interact(run, artifact, interactor, input, limit) {
+  const queries = new PassThrough()
+  const replies = new PassThrough()
+  try {
+    const [player, jury] = await Promise.all([
+      sandbox(run, artifact, '', limit, false, {
+        channel: { from: replies, to: queries },
+        cap: 16 * 1048576,
+      }),
+      sandbox(
+        'cp /payload jury && chmod 700 jury && exec ./jury /input',
+        interactor,
+        '',
+        limit + 1500,
+        false,
+        {
+          files: { input },
+          channel: { from: queries, to: replies },
+          cap: 16 * 1048576,
+        },
+      ),
+    ])
+    const verdict = jury.err.trim()
+    if (verdict.startsWith('WA:') && player.status !== 'TL' && player.status !== 'OLE')
+      return { status: 'WA', ms: player.ms }
+    if (player.status !== 'AC') return player
+    return { status: jury.status === 'AC' && verdict === 'AC' ? 'AC' : 'SE', ms: player.ms }
+  } finally {
+    queries.destroy()
+    replies.destroy()
+  }
+}
+
 const normalize = (s) => s.trim().replace(/\s+/g, ' ')
 module.exports = async function judge(lang, code, problem, task) {
   const [build, run] = commands[lang]
@@ -233,21 +272,52 @@ module.exports = async function judge(lang, code, problem, task) {
   let ms = 0
   if (task) {
     const interactive = task.checker === '04G'
-    if (!/^(exact|\d{2}[A-Z])$/.test(task.checker) || !task.cases) throw Error('Invalid archive')
-    const checker = interactive ? null : await fs.readFile(task.root + '/check')
+    const duplex = task.checker === 'interactive'
+    const custom = ['custom', 'twice'].includes(task.checker)
+    const insensitive = task.checker === 'insensitive'
+    if (!task.cases || !(duplex || custom || insensitive || /^(exact|\d{2}[A-Z])$/.test(task.checker)))
+      throw Error('Invalid archive')
+    const checker = interactive
+      ? null
+      : await fs.readFile(duplex ? task.dir + '/interactor' : (custom ? task.dir : task.root) + '/check')
+    const glue = task.checker === 'twice' ? await fs.readFile(task.dir + '/glue') : null
+    const checkArgs = custom ? '' : (insensitive ? 'exact' : task.checker) + ' '
     for (let i = 0; i < task.cases; i++) {
       const file = task.dir + '/' + i
       const input = await fs.readFile(file + '.in')
-      const result = await sandbox(run, artifact.out, input, problem.limit, false, {
-        interactive,
-        cap: interactive ? 1048576 : 48 * 1048576,
-      })
+      const execute = (data) =>
+        sandbox(run, artifact.out, data, problem.limit, false, {
+          interactive,
+          cap: interactive ? 1048576 : 48 * 1048576,
+        })
+      let result = duplex
+        ? await interact(run, artifact.out, checker, input, problem.limit)
+        : await execute(input)
       ms = Math.max(ms, result.ms)
       if (result.status !== 'AC') return { status: result.status, ms, failed: i + 1 }
-      if (interactive) continue
+      if (interactive || duplex) continue
       const answer = await fs.readFile(file + '.out')
+      if (glue) {
+        const second = await sandbox(
+          'cp /payload glue && chmod 700 glue && exec ./glue /input /output /answer',
+          glue,
+          '',
+          10000,
+          false,
+          { files: { input, output: result.out, answer }, cap: 48 * 1048576 },
+        )
+        if (second.status !== 'AC')
+          return { status: second.out.subarray(0, 3).toString() === 'WA:' ? 'WA' : 'SE', ms, failed: i + 1 }
+        result = await execute(second.out)
+        ms = Math.max(ms, result.ms)
+        if (result.status !== 'AC') return { status: result.status, ms, failed: i + 1 }
+      }
+      if (insensitive) {
+        for (const data of [result.out, answer])
+          for (let j = 0; j < data.length; j++) if (data[j] >= 65 && data[j] <= 90) data[j] += 32
+      }
       const checked = await sandbox(
-        'cp /payload check && chmod 700 check && exec ./check ' + task.checker + ' /input /output /answer',
+        'cp /payload check && chmod 700 check && exec ./check ' + checkArgs + '/input /output /answer',
         checker,
         '',
         15000,

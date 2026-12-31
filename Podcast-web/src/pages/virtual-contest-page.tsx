@@ -27,7 +27,7 @@ import { SrkModel, toMs, type SrkData } from '@/lib/srk'
 import { AuthView } from './groupwork/auth-view'
 
 type Test = { input: string; output: string }
-type Problem = { available?: boolean; pdf?: string; title: string; statement: string; limit: number; tests: Test[] }
+type Problem = { qojId?: number; available?: boolean; pdf?: string; title: string; statement: string; limit: number; tests: Test[] }
 type Config = { name: string; minutes: number; problems: Problem[]; srk?: SrkData }
 type Contest = { id: number; name: string; minutes: number; count: number; teams: number }
 type Session = { id: number; contest: number; start: number; name: string; minutes: number }
@@ -652,7 +652,7 @@ export function Arena({ id, user, initial = 0, back = home }: { id: number; user
                     {letter(i)}. {p.title}
                   </h2>
                   <Badge variant="outline">{p.available === false ? '未提供评测数据' : p.limit + ' ms'}</Badge>
-                  {r.slug && <OfficialJudge slug={r.slug} index={i} />}
+                  {r.slug && <OfficialJudge qojId={p.qojId} slug={r.slug} index={i} />}
                   {r.slug && <a className="text-sm underline" href={paperLink(r.slug, letter(i))} target="_blank" rel="noreferrer">新窗口查看</a>}
                 </div>
                 {r.slug ? <PaperPreview key={i} slug={r.slug} name={letter(i)} /> : <article className="whitespace-pre-wrap break-words text-sm leading-7">{p.statement}</article>}

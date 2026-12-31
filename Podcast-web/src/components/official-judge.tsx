@@ -12,8 +12,8 @@ const ids: Record<string, number[]> = {
   '08': [17342, 17343, 17344, 17345, 17346, 17347, 17348, 17349, 17350, 17351, 17352, 17353, 17354, 17355],
 }
 
-export function OfficialJudge({ slug, index }: { slug: string; index: number }) {
-  const id = ids[slug]?.[index]
+export function OfficialJudge({ slug, index, qojId }: { slug: string; index: number; qojId?: number }) {
+  const id = qojId ?? ids[slug]?.[index]
   if (!id) return null
   return (
     <a href={'https://qoj.ac/problem/' + id} target="_blank" rel="noreferrer"

@@ -144,7 +144,8 @@ module.exports = function installVP(app, db, auth, admin, uploads) {
         ...r,
         srk: r.slug && !r.practice ? archive.srk(r.slug) : srk,
         problems: r.slug
-          ? problems.map(({ title, limit, available }, i) => ({
+          ? problems.map(({ title, limit, available, qojId }, i) => ({
+              qojId,
               title,
               limit,
               available,

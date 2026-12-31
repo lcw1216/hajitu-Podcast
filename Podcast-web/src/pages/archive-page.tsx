@@ -19,13 +19,14 @@ type EventInfo = {
   minutes: number
   teams: number
   active?: number
-  problems: { title: string; available: boolean; solved: boolean }[]
+  problems: { qojId?: number; title: string; available: boolean; solved: boolean }[]
 }
 type Action = { slug: string; index?: number }
 const letter = (i: number) => String.fromCharCode(65 + i)
 
 function category(event: EventInfo) {
   if (/邀请赛|\binvitational\b/i.test(event.name)) return '邀请赛'
+  if (event.name.includes('区域赛')) return '区域赛'
   if (event.name.includes('东北地区')) return '东北地区赛'
   return '其他赛事'
 }
@@ -162,7 +163,7 @@ export function ArchivePage() {
                   {p.title} <FileText className="inline size-3.5 text-muted-foreground" />
                 </a>
                 {p.solved && <CheckCircle2 aria-label="AC" className="size-4 text-emerald-500" />}
-                <OfficialJudge slug={e.slug} index={i} />
+                <OfficialJudge qojId={p.qojId} slug={e.slug} index={i} />
                 {p.available ? (
                   <Button
                     size="sm"
